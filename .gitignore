@@ -1,18 +1,24 @@
-# Rust
-/target/
-**/target/
+# Allow-list: everything here is local (dev notes, research scripts and their logs, reference code, builds,
+# recordings) unless listed below.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/LICENSE
+!/logo.png
+!/assets/
+!/docs/
+/docs/*
+!/docs/images/
+!/.github/
 
-# Node / frontend
-node_modules/
-app/dist/
-*.local
+!/asi/
+/asi/*
+!/asi/Cargo.toml
+!/asi/Cargo.lock
+!/asi/rust-toolchain.toml
+!/asi/src/
 
-# Tauri generated
-app/src-tauri/gen/schemas/
-
-# OS and editors
-.DS_Store
-Thumbs.db
-.idea/
-*.swp
-.vscode/
+!/tools/
+/tools/*
+!/tools/make_icon.py
