@@ -240,7 +240,7 @@ mod tests {
 
     /// Against the game's own scan, from a game file (the exe or a runtime's image file, mapped read-only as an image
     /// resource; its bytes are copied to an executable page and run on test rows):
-    /// VI_EXE="D:\GTA VI Xbox\game_scarlett_master.exe" cargo test --release --lib row_scan_is_the_games -- --ignored --nocapture
+    /// VI_EXE="target_build.exe" cargo test --release --lib row_scan_is_the_games -- --ignored --nocapture
     #[test]
     #[ignore]
     fn row_scan_is_the_games() {

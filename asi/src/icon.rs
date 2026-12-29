@@ -5,7 +5,7 @@
 //! return address image+0x15be97c, and the draw, image+0x4037a2d) get our entry for it; the wheel's loaded checks
 //! (image+0x13b8a20 from LOADED_SITES) are told it is loaded. Every other caller sees an unknown key, as for any key no
 //! pack has: the game's texture cache falls back to its placeholder, its stream request for the key never completes,
-//! both harmless (the lab tests of 2026-12-14, D:\gta6-re\out\icon-notes.md).
+//! both harmless (the lab tests of 2026-12-14, upstream research notes).
 //! Our entry lives in a page of ours that is never freed and names a mip slot taken from the game's own allocator
 //! (image+0x55cc180, lock-free), holding our texture with a standing ref: nothing of the game's knows the entry, so
 //! nothing releases the slot (a save load released every game icon slot and left ours alone).

@@ -1,4 +1,4 @@
-//! Game layout facts (Xbox Series build b99f876b hosted by larp). Offsets only; see ../PLAN.md.
+//! Game layout facts (target build b99f876b hosted by larp). Offsets only; see ../PLAN.md.
 //! All reads are raw and unchecked: callers only pass addresses that came from the game's own pointers.
 
 pub const GLOBAL_RVA: usize = 0xab5cdf8; // qword: pointer to the radio object R

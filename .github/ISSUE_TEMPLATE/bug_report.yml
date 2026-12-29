@@ -6,12 +6,12 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. The most useful part is `vi_radio.log`: it sits next to `vi_radio.asi` (for larp, in `Larp\mods\`) and says what the mod did.
+        Thanks for reporting. The most useful part is `freedom.log`: it sits next to `freedom.asi` (for larp, in `Larp\mods\`) and says what the mod did.
   - type: input
     id: mod-version
     attributes:
       label: Mod version
-      description: The release you installed, or the version in the `update:` line of `vi_radio.log`.
+      description: The release you installed, or the version in the `update:` line of `freedom.log`.
       placeholder: "v0.3.1"
     validations:
       required: true
@@ -54,10 +54,10 @@ body:
   - type: textarea
     id: log
     attributes:
-      label: vi_radio.log
+      label: freedom.log
       description: |
         Drag the file into this box. It shows the folder the mod is in, the songs you played, and the path of any local music file it couldn't read. Replace anything you'd rather keep private (such as your Windows user name in a path) before attaching it.
-        No `vi_radio.log` at all? Write that here instead: it means the mod never loaded.
+        No `freedom.log` at all? Write that here instead: it means the mod never loaded.
     validations:
       required: true
   - type: textarea

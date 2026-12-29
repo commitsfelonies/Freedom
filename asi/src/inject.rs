@@ -1,6 +1,6 @@
 //! Item 3: Melo through the game's own audio (car speakers, distance, ducking, the game's radio volume).
 //!
-//! The PS5 VI-Patch method (ref/VI-Patch/src/radioinject/ri.c), found again on the Xbox build (2026-12-09):
+//! The custom wave-player hook method for target build 1.0.2.1 (2026-12-09):
 //! - the wave player's GenerateFrame is slot 0 of its vtable (image+0x65f4e20 -> image+0x34eb0). Each mixer tick it
 //!   decodes 256 frames per channel into the mixer's channel buffers: `[[image+0xa923120] + 0x28] + slot * 0x400`
 //!   (256 f32), slots = u16 at wave player +0x08 (count u16 at +0x78, 0xffff = unused). It returns 0 when it produced

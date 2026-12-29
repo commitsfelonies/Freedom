@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Only larp is tested here, so every report helps: a working run as much as a broken one. Reports go in the [Tested Layers](https://github.com/c4k3ss/GTA-VI-Spotify-Radio#tested-layers) table. The first report for a runtime, or for a new version of one, gets a row there with your GitHub name and a link to your report.
+        Only larp is tested here, so every report helps: a working run as much as a broken one. Reports go in the [Tested Layers](https://github.com/commitsfelonies/Freedom#requirements) table. The first report for a runtime, or for a new version of one, gets a row there with your GitHub name and a link to your report.
   - type: input
     id: runtime
     attributes:

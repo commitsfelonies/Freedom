@@ -1,7 +1,7 @@
-//! freedom: in-process GTA VI (Xbox build 1.0.2.1 on a PC runtime) Melo radio station (Freedom): station clone + wheel row +
+//! freedom: in-process emulator/port (build 1.0.2.1) Melo radio station (Freedom): station clone + wheel row +
 //! name + music detour (setup.rs), custom wheel icon or album cover (icon.rs, art.rs), song text (songs.rs), Melo link
 //! (link.rs), in-car dancing (dance.rs), Melo's audio through the game (inject.rs).
-//! A plain DLL: vi_radio.asi for any .asi loader (larp's Larp\mods\, VISE's plugins\, ViceASI), freedom.dll in
+//! A plain DLL: freedom.asi for any .asi loader (larp's Larp\mods\, VISE's plugins\, ViceASI), freedom.dll in
 //! Larp\mods\ as before, or into a running game by tools/inject.py load. It finds the game by its code, not by what the
 //! runtime calls it, and at start-up waits (reads only) until the game has everything it patches.
 #![allow(clippy::missing_safety_doc)]
@@ -40,7 +40,7 @@ pub mod close;
 pub mod pad;
 mod hidpad;
 
-/// The game build every address in this DLL is for: the Xbox Series master build 1.0.2.1 (larp maps it as
+/// The game build every address in this DLL is for: the target build 1.0.2.1 (larp maps it as
 /// larp-image-b99f876b74d4a77f.dll; other runtimes as <runtime>-image-<hash>.dll). Its PE header says this; it is only
 /// logged (a runtime may edit the header). The build is told by its code: signature().
 const GAME_TIMESTAMP: u32 = 0x6af7_83d4;
@@ -203,7 +203,7 @@ unsafe fn look_at(proc: HANDLE, m: HMODULE) -> Option<Scan> {
     let mut info = MODULEINFO { lpBaseOfDll: std::ptr::null_mut(), SizeOfImage: 0, EntryPoint: std::ptr::null_mut() };
     if GetModuleInformation(proc, m, &mut info, std::mem::size_of::<MODULEINFO>() as u32) == 0 { return None; }
     let (base, size) = (info.lpBaseOfDll as usize, info.SizeOfImage as usize);
-    if size < 0x100_0000 { return None; } // the game is ~185 MB; a runtime's small Xbox system DLLs are under 1 MB
+    if size < 0x100_0000 { return None; } // the game is ~185 MB; a runtime's small runtime system DLLs are under 1 MB
     let mut buf = [0u16; 512];
     let len = GetModuleFileNameExW(proc, m, buf.as_mut_ptr(), buf.len() as u32) as usize;
     let path = String::from_utf16_lossy(&buf[..len]);
@@ -334,7 +334,7 @@ fn start_up() -> u32 { unsafe {
             Scan::Other { name, sig } => {
                 let since = *other_since.get_or_insert_with(std::time::Instant::now);
                 if since.elapsed().as_secs() >= 60 {
-                    log(&format!("unsupported game build: {name} has other code ({}/{} sites of the Xbox build 1.0.2.1); \
+                    log(&format!("unsupported game build: {name} has other code ({}/{} sites of the target build 1.0.2.1); \
                                   nothing patched, the radio stays as it is", sig.0, sig.1));
                     update::on_unsupported();
                     RUNNING.store(false, Ordering::SeqCst);
