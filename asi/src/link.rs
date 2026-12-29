@@ -346,7 +346,7 @@ impl Link {
         let sessions = mgr.GetSessions()?;
         for i in 0..sessions.Size()? {
             let s = sessions.GetAt(i)?;
-            if s.SourceAppUserModelId().map(|id| id.to_string().to_lowercase().contains("melo")).unwrap_or(false) {
+            if s.SourceAppUserModelId().map(|id| crate::player::matches_aumid(&id.to_string())).unwrap_or(false) {
                 s.TryPauseAsync()?.join()?;
                 self.ours_playing = false;
                 log("link: Melo paused (unload)");
@@ -399,6 +399,7 @@ impl Link {
         // continuous_playback: the grace never ends (only a capture that can no longer feed the game, !inj, ends it)
         let grace = inj && self.session && !crate::close::closing() && !want && self.ours_playing
             && (self.continuous || self.left_at.map(|t| t.elapsed() < grace_len).unwrap_or(false));
+        if want && !self.last_want { crate::fx::trigger(); }
         self.last_want = want;
         // item 3: Melo through the game while our station plays (lowers / restores Melo's own output)
         // hand_back as it will be once this tick has looked at Melo (below): a new take decides it from the last look
@@ -434,12 +435,37 @@ impl Link {
             self.mgr = Some(Manager::RequestAsync()?.join()?);
         }
         let Some(mgr) = self.mgr.as_ref() else { return Ok(()) };
-        let sessions = mgr.GetSessions()?;
         let mut Melo: Option<Session> = None;
-        for i in 0..sessions.Size()? {
-            let s = sessions.GetAt(i)?;
-            if s.SourceAppUserModelId().map(|id| id.to_string().to_lowercase().contains("melo")).unwrap_or(false) {
-                Melo = Some(s); break;
+        if crate::player::is_any() {
+            if let Ok(cur) = mgr.GetCurrentSession() {
+                if cur.GetPlaybackInfo().and_then(|p| p.PlaybackStatus()).map(|st| st == Status::Playing).unwrap_or(false) {
+                    Melo = Some(cur);
+                }
+            }
+            let sessions = mgr.GetSessions()?;
+            if Melo.is_none() {
+                for i in 0..sessions.Size()? {
+                    let s = sessions.GetAt(i)?;
+                    if s.GetPlaybackInfo().and_then(|p| p.PlaybackStatus()).map(|st| st == Status::Playing).unwrap_or(false) {
+                        Melo = Some(s); break;
+                    }
+                }
+            }
+            if Melo.is_none() {
+                Melo = mgr.GetCurrentSession().ok().or_else(|| sessions.GetAt(0).ok());
+            }
+        } else {
+            let sessions = mgr.GetSessions()?;
+            for i in 0..sessions.Size()? {
+                let s = sessions.GetAt(i)?;
+                if s.SourceAppUserModelId().map(|id| crate::player::matches_aumid(&id.to_string())).unwrap_or(false) {
+                    Melo = Some(s); break;
+                }
+            }
+        }
+        if let Some(ref s) = Melo {
+            if let Ok(id) = s.SourceAppUserModelId() {
+                crate::player::set_active_aumid(&id.to_string());
             }
         }
         let appeared = !self.session && Melo.is_some();

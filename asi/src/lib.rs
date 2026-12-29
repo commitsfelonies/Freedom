@@ -39,6 +39,9 @@ pub mod update;
 pub mod close;
 pub mod pad;
 mod hidpad;
+pub mod config;
+pub mod player;
+pub mod fx;
 
 /// The game build every address in this DLL is for: the target build 1.0.2.1 (larp maps it as
 /// larp-image-b99f876b74d4a77f.dll; other runtimes as <runtime>-image-<hash>.dll). Its PE header says this; it is only
@@ -367,7 +370,11 @@ fn start_up() -> u32 { unsafe {
     if let Err(e) = silence::install(base, clone) { log(&format!("silence: {e}")); }
     // the station name, then the text lookup's hook that answers it (and the song names, step 4), then our wheel row
     // that hands its key out
-    setup::write_name(clone + setup::NAME_OFF, "Freedom");
+    let cfg = config::load();
+    player::init(&cfg.player, &cfg.player_exe);
+    fx::configure(cfg.tuning_static, cfg.tuning_static_db);
+    log(&format!("config: station_name='{}' player='{}' player_exe='{}' tuning_static={} ({:.1} dB)", cfg.station_name, cfg.player, cfg.player_exe, cfg.tuning_static, cfg.tuning_static_db));
+    setup::write_name(clone + setup::NAME_OFF, &cfg.station_name);
     let (tbuf, abuf, sgen) = match songs::install(base, clone + setup::NAME_OFF) {
         Ok(x) => x,
         Err(e) => {

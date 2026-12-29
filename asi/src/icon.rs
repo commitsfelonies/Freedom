@@ -397,10 +397,27 @@ pub unsafe extern "system" fn vi_icon_install(_: *const u64) -> u32 {
     if ICON_BUF.load(Ordering::SeqCst) != 0 || !PATCHES.lock().map(|p| p.is_empty()).unwrap_or(false) {
         log("icon: already installed"); return 0;
     }
-    let path = crate::our_dir().join("icon_rgba.bin");
-    let data = match load_pixels(&path) { Ok(data) => data, Err(e) => { log(&format!("icon: {e}")); return 3; } };
+    let dir = crate::our_dir();
+    let img_override = ["icon.png", "icon.jpg", "icon.jpeg", "icon.bmp"].iter()
+        .map(|n| dir.join(n))
+        .find(|p| p.is_file());
+    let path = dir.join("icon_rgba.bin");
+    let (data, source) = if let Some(img_path) = img_override {
+        match std::fs::read(&img_path).ok().and_then(|b| crate::art::decode_icon(&b).ok().flatten()) {
+            Some(px) if px.len() == PIXELS => (px, format!("custom image {}", crate::log_path(&img_path))),
+            _ => {
+                log(&format!("icon: {} could not be decoded; falling back", crate::log_path(&img_path)));
+                match load_pixels(&path) { Ok(px) => (px, "override/fallback".to_string()), Err(e) => { log(&format!("icon: {e}")); return 3; } }
+            }
+        }
+    } else {
+        match load_pixels(&path) {
+            Ok(px) => (px, if path.is_file() { "icon_rgba.bin".to_string() } else { "built-in".to_string() }),
+            Err(e) => { log(&format!("icon: {e}")); return 3; }
+        }
+    };
     use sha2::{Digest, Sha256};
-    log(&format!("icon: {} pixels SHA-256 {:x}", if path.is_file() { "override/fallback" } else { "built-in" }, Sha256::digest(&data)));
+    log(&format!("icon: {source} pixels SHA-256 {:x}", Sha256::digest(&data)));
     // the title's thread-local block, as larp makes it before calling title code from its own threads
     tls_ready(image);
     // our row must be answered before anything is made, so a failed try leaves nothing behind (lib.rs retries 8)

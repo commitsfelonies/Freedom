@@ -1,44 +1,56 @@
 <h1 align="center">
   <br>
-  <a href="https://github.com/commitsfelonies/Freedom"><img src="logo.png" alt="Freedom — ML Radio Station" width="240"></a>
+  <a href="https://github.com/commitsfelonies/Freedom"><img src="logo.png" alt="Freedom — Custom Radio Station Mod" width="240"></a>
   <br>
   Freedom
   <br>
 </h1>
 
-<h4 align="center">Your <a href="https://github.com/aarush-io/melo-desktop">Melo</a> desktop player as a real in-game radio station for compatible emulators and ports, played through the game's own audio</h4>
+<h4 align="center">Build your own custom in-game radio station for compatible emulators and ports — <b>any player, your own name &amp; icon, analog FM tune-in FX</b>, played through the game's own audio</h4>
 
 <p align="center">
+  <a href="#why-freedom">Why Freedom?</a> •
   <a href="#features">Features</a> •
   <a href="#requirements">Requirements</a> •
   <a href="#getting-melo">Getting Melo</a> •
   <a href="#install">Install</a> •
   <a href="#configuration">Configuration</a> •
   <a href="#how-it-works">How It Works</a> •
-  <a href="#building-from-source">Building From Source</a> •
   <a href="#credits">Credits</a> •
   <a href="#license">License</a>
 </p>
 
+## Why Freedom?
+
+Other radio mods lock you to **one** streaming app with **one** fixed name and **one** hardcoded logo. **Freedom** turns the radio slot into **your own station**:
+
+| Feature | Single-app radio mods | **Freedom** |
+| --- | --- | --- |
+| Default music player | Locked to one proprietary app | **[Melo Desktop](https://github.com/aarush-io/melo-desktop)** (local FLAC/MP3, YouTube Music &amp; playlists, ad-free) |
+| **Any Player mode** | No | **Yes** — `player = "any"` follows *any* Windows media app (VLC, foobar2000, Apple Music, YouTube Music, browser, etc.) |
+| **Custom station name** | Hardcoded | Edit `station_name = "NIGHT DRIVE FM"` in `freedom.toml` (zero recompile) |
+| **Custom logo** | Requires binary RGBA export | Just drop **`icon.png`** next to `freedom.asi` |
+| **Analog FM tune-in FX** | Silent jump-in | Built-in procedural dial click + soft static swoosh when tuning onto the station |
+| Proprietary music APIs | Sometimes / UI scraping | **None** — pure Windows SMTC + WASAPI loopback |
+
 ## Features
 
-* **A custom station on the wheel** — **Freedom**, with its own eagle emblem icon, sitting right alongside the built-in radio stations.
-* **Played through the game's own audio engine** — Captures Melo's audio via Windows WASAPI process loopback and feeds it directly into the wave player, complete with in-game acoustics, distance attenuation, and radio volume.
-* **Loudness matched** — Compensates for each carrier track's headroom and uses live ITU-R BS.1770 loudness metering so tracks stay balanced with built-in stations.
-* **Follows the radio** — Tune to **Freedom** in a vehicle (or a world radio with `world_radios = true`) and Melo starts playing; tune away or switch the radio off and it pauses (or continues unheard with `continuous_playback = true`).
-* **Live song info on the wheel** — Reads track title and artist directly from Windows media controls (SMTC) published by Melo.
-* **Album art (optional)** — Set `album_art = true` in `freedom.toml` to swap the station icon with the current track's cover art.
-* **Beat-synced animations** — Measures the real tempo of Melo's audio and drives the in-game beat clock.
-* **Controller skip** — Hold d-pad left (radio wheel) and press B / X (Circle / Square on PlayStation controllers) to skip tracks while tuned to **Freedom**.
-* **Single file** — `freedom.asi`, loaded from your emulator's `mods` folder or any `.asi` loader.
-* **Self-updating** — Checks GitHub Releases for newer versions and verifies SHA-256 digests before swapping in the update on next launch.
-* **No proprietary music APIs** — Communicates strictly through standard Windows SMTC and WASAPI APIs; contains no copyrighted assets, music, or DRM bypasses.
+* **Your station, your brand** — Rename it via `station_name` and drop any `icon.png` / `icon.jpg` / `icon.bmp` next to `freedom.asi` (defaults to the **Freedom** eagle emblem).
+* **Melo + Any Player support** — Defaults to **Melo Desktop** (`melo.exe` / `melo-desktop.exe`), or switch to `player = "any"` (or any custom player name like `"vlc"` / `"foobar2000"`) with optional `player_exe` override.
+* **Analog FM tune-in FX** — Synthesizes a subtle dial click and soft band-limited FM static swoosh (~220 ms) right into the audio stream when you tune onto the station (zero external sound files; adjustable with `tuning_static` / `tuning_static_db`).
+* **Real in-game audio** — Captures your player's audio via Windows WASAPI process loopback and injects it into the wave player with full in-game acoustics, distance attenuation, and radio volume.
+* **Loudness matched** — Compensates for carrier track headroom and runs live ITU-R BS.1770 loudness metering.
+* **Follows the radio** — Tune in and playback starts; tune away or switch off and it pauses (or continues unheard with `continuous_playback = true`).
+* **Live song info &amp; cover art** — Shows live title/artist from Windows SMTC, and optionally swaps the icon for the current track's album cover (`album_art = true`).
+* **Beat-synced animations** — Measures real tempo via FFT onset detection to drive the in-game beat clock.
+* **Controller skip** — Hold d-pad left (radio wheel) and press B / X (Circle / Square on PlayStation controllers) to skip tracks.
+* **Single file + self-updating** — One `freedom.asi` file with SHA-256-verified GitHub Release updates.
 
 ## Requirements
 
 * A compatible **emulator or port** running target build **1.0.2.1** on PC that loads `.asi` mods (from its own `mods` folder or via an `.asi` loader). On any other build, the DLL detects the mismatch, logs it, and leaves the process untouched.
-* **[Melo for Desktop](https://github.com/aarush-io/melo-desktop)** running in the background on Windows (**shared audio mode** — disable bit-perfect / WASAPI exclusive mode while using Freedom, since exclusive mode bypasses Windows process loopback and volume control).
 * **Windows 11** (Windows 10 is untested; per-process WASAPI loopback requires Windows 10 build 20348+ / Windows 11).
+* **[Melo for Desktop](https://github.com/aarush-io/melo-desktop)** (default) or any Windows media player that publishes Windows SMTC media controls — running in **shared audio mode** (disable exclusive / bit-perfect mode so Windows loopback and volume control work).
 
 ## Getting Melo
 
@@ -46,39 +58,53 @@
 
 * **Official Melo Desktop repo:** [github.com/aarush-io/melo-desktop](https://github.com/aarush-io/melo-desktop) (by **Aarush** — GPL-3.0)
 
-Make sure Melo is running with OS media controls active (enabled by default in Melo via `souvlaki`).
-
 ## Install
 
 1. Download `freedom.zip` from [Releases](../../releases) (or the `freedom-windows-x64` artifact from [Actions](../../actions)) and verify its SHA-256 against `SHA256SUMS.txt`.
 2. Close your emulator or port.
 3. Place `freedom.asi` into your emulator's `mods` folder (or your `.asi` loader's `plugins\` / `scripts\` folder).
-4. Open **Melo** in the background (with shared audio mode enabled).
+4. Start **Melo** (or another player with `player = "any"`) in the background using **shared audio mode**.
 5. Launch the emulator or port, get into a vehicle, open the radio wheel, and tune to **Freedom**.
 
-> **Closing cleanly:** Close the window normally (X button or Alt+F4) so Freedom restores Melo's desktop volume immediately. After a crash or forced kill, Melo may stay turned down until the next start — simply raise it back up in Windows' Volume Mixer.
+> **Closing cleanly:** Close the window normally (X button or Alt+F4) so Freedom restores your player's desktop volume immediately. After a crash or forced kill, raise the player's slider in Windows' Volume Mixer (or restart the game).
 
 ## Configuration
 
-Optional settings live in `freedom.toml` next to `freedom.asi`:
+Create an optional `freedom.toml` next to `freedom.asi`:
 
 ```toml
-# Show the playing track's album cover in place of the Freedom eagle icon
+# Custom name displayed on the radio wheel (no recompile needed!)
+station_name = "Freedom"
+
+# Which player to link:
+#   "melo" (default) — Melo Desktop (melo.exe / melo-desktop.exe)
+#   "any"            — automatically follows the active Windows media session
+#   "<name>"         — matches any app whose SMTC id / exe contains <name> (e.g. "vlc", "foobar2000")
+player = "melo"
+
+# Optional explicit executable override for audio capture & ducking (e.g. "vlc.exe, mpv.exe")
+# player_exe = ""
+
+# Procedural analog FM dial click + soft static swoosh when tuning onto the station
+tuning_static = true
+tuning_static_db = -18.0
+
+# Show the playing track's album cover instead of the station icon
 album_art = false
 
-# Pause Melo automatically if it was already playing when the world loads
+# Pause player automatically if already playing when the world loads
 pause_on_start = true
 
-# Keep Melo playing silently when tuned away (like a live radio station)
+# Keep playing silently when tuned away (like a live station)
 continuous_playback = false
 
-# Also play Melo when a nearby world radio is tuned to Freedom
+# Also play when a nearby world radio is tuned to Freedom
 world_radios = false
 
 # Enable D-pad Left + B/X (Circle/Square) track skipping
 controller_skip = true
 
-# Output gain adjustment in dB
+# Output gain adjustment in dB (-20 to +10)
 volume_db = 0.0
 
 # Live loudness normalization
@@ -90,15 +116,15 @@ auto_update = on
 auto_update_rc = off
 ```
 
-Next to `freedom.asi`, Freedom writes runtime files including `freedom.log`, `freedom_state.json`, `freedom_melo_volume.txt`, `freedom_devices.txt`, `freedom_loudness.txt`, and `freedom_update.txt`.
+**Custom station logo:** Drop any square **`icon.png`** (or `icon.jpg` / `icon.bmp`) next to `freedom.asi` and restart — Freedom decodes and resizes it automatically to 256×256 RGBA on the radio wheel.
 
 ## How It Works
 
 * **Station registration** — Clones an existing wheel station into a dedicated page with its own unique hash (`freedom_station`), name key (`freedom_station_name`), and icon key so it never conflicts with other custom radio mods.
-* **Audio routing** — Hooks the wave player and replaces the carrier song's freshly decoded 256-sample mixer blocks with audio captured from `melo.exe` / `melo-desktop.exe` via WASAPI process loopback, while lowering Melo's own desktop output volume to -80 dB.
-* **Metadata & controls** — Talks to Melo exclusively through Windows' `GlobalSystemMediaTransportControls` (SMTC) session API to read song title, artist, album, and cover art, and to send play/pause/skip commands.
-* **Beat clock** — Runs an FFT-based onset detector and autocorrelation tempo tracker over Melo's captured audio so in-game animations match the track's real BPM.
-* **Clean exit** — Watches window-close and console-close events to pause Melo and restore its original desktop volume before the runtime terminates the process.
+* **Audio routing** — Hooks the wave player and replaces the carrier song's freshly decoded 256-sample mixer blocks with audio captured from the target player via WASAPI process loopback, mixing in the optional procedural FM tune-in FX and lowering the player's own desktop volume to -80 dB.
+* **Metadata &amp; controls** — Communicates strictly through Windows' `GlobalSystemMediaTransportControls` (SMTC) session API to read title, artist, album, and cover art, and to send play/pause/skip commands.
+* **Beat clock** — Runs an FFT-based onset detector and autocorrelation tempo tracker over the captured audio so in-game animations follow the real BPM.
+* **Clean exit** — Watches window-close and console-close events to pause playback and restore desktop volume before the process exits.
 
 ## Building From Source
 
@@ -110,11 +136,9 @@ cargo build --release --locked
 cargo test --release --locked
 ```
 
-The built DLL lands at `asi/target/release/freedom.dll`. Rename it to `freedom.asi` for your loader. CI automatically builds, tests, smoke-tests DLL loading (`LoadLibraryW`), and packages artifacts on every push to `main` and every `v*` release tag.
-
 ## Credits
 
-* **[Melo for Desktop](https://github.com/aarush-io/melo-desktop)** by **Aarush** (`aarush-io`) — The original open-source desktop music player (GPL-3.0) that Freedom integrates with via Windows media controls. Huge thanks to the creator and contributors of Melo!
+* **[Melo for Desktop](https://github.com/aarush-io/melo-desktop)** by **Aarush** (`aarush-io`) — The original open-source desktop music player (GPL-3.0) that Freedom integrates with by default via Windows media controls. Huge thanks to the creator and contributors of Melo!
 * **c4k3ss** — Author of the original MIT-licensed custom radio station mod architecture, wave-player hook, beat detector, and icon renderer that Freedom is adapted from.
 
 ## License

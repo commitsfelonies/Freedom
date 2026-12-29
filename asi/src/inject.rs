@@ -351,6 +351,7 @@ unsafe fn build(blk: &mut [f32; FRAMES * 3]) {
         blk.fill(0.0);
         NORM_DB.store(want.to_bits(), Ordering::Relaxed); // nothing playing: no ramp to hear
     }
+    crate::fx::mix(blk, FRAMES);
     R.store(r, Ordering::Relaxed);
     let q = w.wrapping_sub(r).min(NFR as u32);
     QUEUED.store(q, Ordering::Relaxed);
@@ -542,7 +543,7 @@ pub(crate) fn spotify_pids() -> Vec<u32> {
         let mut ok = Process32FirstW(snap, &mut e) != 0;
         while ok {
             let n = e.szExeFile.iter().position(|&c| c == 0).unwrap_or(e.szExeFile.len());
-            if String::from_utf16_lossy(&e.szExeFile[..n]).eq_ignore_ascii_case("melo.exe") || String::from_utf16_lossy(&e.szExeFile[..n]).eq_ignore_ascii_case("melo-desktop.exe") { out.push(e.th32ProcessID); }
+            if crate::player::matches_exe(&String::from_utf16_lossy(&e.szExeFile[..n])) { out.push(e.th32ProcessID); }
             ok = Process32NextW(snap, &mut e) != 0;
         }
         CloseHandle(snap);
