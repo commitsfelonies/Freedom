@@ -168,7 +168,8 @@
   .sidebar-foot a:hover { text-decoration: underline; }
 
   /* Content Area */
-  .main { flex: 1; overflow-y: auto; padding: 26px 30px 104px; position: relative; }
+  .main { flex: 1; overflow-y: auto; padding: 26px 30px 30px; position: relative; transition: padding-bottom 0.28s var(--ease); }
+  .main.with-player { padding-bottom: 104px; }
   .main::-webkit-scrollbar { width: 7px; }
   .main::-webkit-scrollbar-thumb { background: rgba(255,46,136,0.32); border-radius: 99px; }
 
@@ -383,6 +384,11 @@
     background: rgba(12, 5, 25, 0.84); backdrop-filter: blur(26px);
     border-top: 1px solid rgba(255,46,136,0.28);
     display: flex; align-items: center; gap: 18px; padding: 0 24px;
+    transform: translateY(110%); opacity: 0; pointer-events: none;
+    transition: transform 0.3s var(--ease), opacity 0.25s var(--ease);
+  }
+  .player-bar.visible {
+    transform: translateY(0); opacity: 1; pointer-events: auto;
   }
   .pb-info { display: flex; align-items: center; gap: 12px; width: 250px; min-width: 0; }
   .pb-art {
@@ -774,7 +780,7 @@
 </div>
 
 <!-- Persistent Bottom Player Bar -->
-<div class="player-bar">
+<div class="player-bar" id="playerBar">
   <div class="pb-info">
     <div class="pb-art" id="pbArt"><span style="font-size:20px;">&#9835;</span></div>
     <div class="pb-meta">
@@ -808,6 +814,7 @@
 <script>
 let app = {
   initialized: false,
+  activeTab: 'home',
   state: {},
   config: {},
   status: {},
@@ -886,6 +893,8 @@ navBtns.forEach((btn, idx) => {
     navPill.style.transform = `translateY(${idx * 46}px)`;
     document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
     document.getElementById('page-' + btn.dataset.tab).classList.add('active');
+    app.activeTab = btn.dataset.tab;
+    updatePlayerBarVisibility();
     document.getElementById('mainScroll').scrollTop = 0;
     if (btn.dataset.tab === 'setup') sendIpc('refresh_log');
   });
@@ -1051,6 +1060,16 @@ function renderTracks() {
   }).join('');
 }
 
+function updatePlayerBarVisibility() {
+  const hasTrack = app.player && app.player.current_index !== null && app.player.current_index !== undefined;
+  const activePlayback = app.player && (app.player.status === 'playing' || app.player.status === 'paused');
+  const show = app.activeTab === 'songs' && (hasTrack || activePlayback);
+  const bar = document.getElementById('playerBar');
+  const main = document.getElementById('mainScroll');
+  if (bar) bar.classList.toggle('visible', show);
+  if (main) main.classList.toggle('with-player', show);
+}
+
 function applyPlayer(p) {
   if (!p) return;
   const prevIdx = app.player?.current_index;
@@ -1078,6 +1097,7 @@ function applyPlayer(p) {
   }
 
   if (prevIdx !== p.current_index || prevStatus !== p.status) renderTracks();
+  updatePlayerBarVisibility();
 }
 
 function seekTrack(val) {
