@@ -405,20 +405,20 @@
   .eq.on i:nth-child(3) { animation: eq 0.78s ease-in-out infinite alternate; background: var(--gold); }
   @keyframes eq { from { height: 3px; } to { height: 14px; } }
 
-  /* Radio Wheel Preview */
+  /* In-Game Radio Icon Preview (Square 256x256) */
   .wheel-preview {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     padding: 30px; min-height: 290px;
     background: radial-gradient(circle at center, rgba(255,46,136,0.18), rgba(8,4,16,0.92) 72%);
   }
   .wheel-disc {
-    position: relative; width: 170px; height: 170px; border-radius: 50%;
-    display: grid; place-items: center;
+    position: relative; width: 176px; height: 176px; border-radius: 16px;
+    display: grid; place-items: center; overflow: hidden; padding: 10px;
     background: rgba(15, 8, 28, 0.85);
     border: 2px solid rgba(0,229,209,0.5);
     box-shadow: 0 0 38px rgba(255,46,136,0.34), inset 0 0 24px rgba(0,229,209,0.18);
   }
-  .wheel-disc img { width: 126px; height: 126px; object-fit: contain; filter: drop-shadow(0 8px 16px rgba(0,0,0,0.65)); }
+  .wheel-disc img { width: 100%; height: 100%; object-fit: contain; border-radius: 8px; filter: drop-shadow(0 8px 16px rgba(0,0,0,0.65)); }
   .wheel-name { font-size: 22px; font-weight: 900; margin-top: 18px; letter-spacing: 0.6px; }
   .wheel-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
 
@@ -668,15 +668,15 @@
 
         <div class="grid-2">
           <div class="card wheel-preview">
-            <div class="wheel-disc"><img id="previewLogo" src="__FREEDOM_LOGO__" alt="Station Icon"></div>
+            <div class="wheel-disc" id="previewSquare"><img id="previewLogo" src="__FREEDOM_LOGO__" alt="Station Icon"></div>
             <div class="wheel-name" id="previewName">Freedom</div>
-            <div class="wheel-sub">Live Radio Wheel Preview</div>
+            <div class="wheel-sub">Live In-Game Icon Preview (Square 256&times;256)</div>
           </div>
 
           <div class="card">
             <div class="field">
               <label for="cfgStationName">Station Name</label>
-              <input class="input" id="cfgStationName" maxlength="63" placeholder="Freedom" oninput="updateBrandPreview()">
+              <input class="input" id="cfgStationName" maxlength="63" placeholder="Freedom" oninput="updateBrandPreview()" onchange="updateBrandPreview()">
             </div>
             <div class="field">
               <label>Station Icon (PNG / JPG / BMP)</label>
@@ -689,7 +689,7 @@
             <div class="toggle-row" style="margin-top:14px;">
               <div>
                 <div class="t-title">Show Track Album Art</div>
-                <div class="t-desc">Replaces the station icon dynamically with the playing song's cover.</div>
+                <div class="t-desc">Uses crisp high-res album art across Melo, Spotify Desktop, Apple Music, and local files (falls back to public HD lookup when low-res/missing). Reverts to your Freedom/custom logo when off.</div>
               </div>
               <label class="switch"><input type="checkbox" id="cfgAlbumArtBrand" onchange="syncCheckbox('cfgAlbumArtBrand','cfgAlbumArt')"><span></span></label>
             </div>
