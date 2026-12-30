@@ -111,20 +111,54 @@ impl PlayerHandle {
 }
 
 /// Scan a user-selected music folder (recursively up to depth 3) for supported audio files.
+#[allow(dead_code)]
 pub fn scan_folder(folder: &str) -> Vec<TrackInfo> {
-    let root = Path::new(folder);
-    if !root.is_dir() {
-        return Vec::new();
-    }
+    build_library(folder, &[])
+}
+
+/// Build a deduplicated track library from an optional linked folder plus individually added audio files.
+pub fn build_library(folder: &str, extra_files: &[String]) -> Vec<TrackInfo> {
     let mut paths = Vec::new();
-    collect_audio_files(root, 0, 3, &mut paths);
-    paths.sort_by(|a, b| a.to_string_lossy().to_lowercase().cmp(&b.to_string_lossy().to_lowercase()));
+    let mut seen = std::collections::HashSet::new();
+
+    let root = Path::new(folder);
+    if !folder.trim().is_empty() && root.is_dir() {
+        let mut folder_paths = Vec::new();
+        collect_audio_files(root, 0, 3, &mut folder_paths);
+        folder_paths.sort_by(|a, b| a.to_string_lossy().to_lowercase().cmp(&b.to_string_lossy().to_lowercase()));
+        for p in folder_paths {
+            let key = p.to_string_lossy().to_ascii_lowercase();
+            if seen.insert(key) {
+                paths.push(p);
+            }
+        }
+    }
+
+    for f in extra_files {
+        let p = PathBuf::from(f);
+        if !p.is_file() || !is_supported_audio(&p) {
+            continue;
+        }
+        let key = p.to_string_lossy().to_ascii_lowercase();
+        if seen.insert(key) {
+            paths.push(p);
+        }
+    }
 
     paths
         .into_iter()
         .enumerate()
         .map(|(index, p)| read_track_meta(index, p))
         .collect()
+}
+
+pub fn is_supported_audio(path: &Path) -> bool {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+    matches!(ext.as_str(), "mp3" | "flac" | "wav" | "m4a" | "aac" | "ogg")
 }
 
 fn collect_audio_files(dir: &Path, depth: usize, max_depth: usize, out: &mut Vec<PathBuf>) {
@@ -138,15 +172,8 @@ fn collect_audio_files(dir: &Path, depth: usize, max_depth: usize, out: &mut Vec
         let path = entry.path();
         if path.is_dir() {
             collect_audio_files(&path, depth + 1, max_depth, out);
-        } else if path.is_file() {
-            let ext = path
-                .extension()
-                .and_then(|e| e.to_str())
-                .map(|s| s.to_ascii_lowercase())
-                .unwrap_or_default();
-            if matches!(ext.as_str(), "mp3" | "flac" | "wav" | "m4a" | "aac" | "ogg") {
-                out.push(path);
-            }
+        } else if path.is_file() && is_supported_audio(&path) {
+            out.push(path);
         }
     }
 }

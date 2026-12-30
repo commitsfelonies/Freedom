@@ -630,11 +630,12 @@
         <div class="page-head">
           <div>
             <h1>Your Own Songs</h1>
-            <p>Link any folder of MP3, FLAC, WAV, M4A, AAC, or OGG files — hear them in-game directly from the built-in player.</p>
+            <p>Link a folder or add individual MP3, FLAC, WAV, M4A, AAC, or OGG files — hear them in-game directly from the built-in player.</p>
           </div>
-          <div style="display:flex;gap:8px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="btn btn-primary" onclick="selectMode('freedom','freedom-launcher.exe')">&#9733; Use for In-Game Radio</button>
             <button class="btn" onclick="sendIpc('pick_music_dir')">&#128193; Link Folder</button>
+            <button class="btn btn-cyan" id="btnAddMusicFile" onclick="sendIpc('pick_music_files')">&#9835; Add File</button>
           </div>
         </div>
 
@@ -1137,7 +1138,7 @@ function renderTracks() {
   );
   if (!filtered.length) {
     list.innerHTML = `<div style="padding:36px;text-align:center;color:var(--muted);font-size:13.5px;">
-      ${app.tracks.length ? 'No tracks match your search.' : 'No folder linked yet. Click <b>Link Folder</b> to load your own MP3, FLAC, WAV, M4A, or OGG songs.'}
+      ${app.tracks.length ? 'No tracks match your search.' : 'No tracks added yet. Click <b>Link Folder</b> or <b>Add File</b> to load your own MP3, FLAC, WAV, M4A, AAC, or OGG songs.'}
     </div>`;
     return;
   }
@@ -1320,12 +1321,17 @@ window.__freedomEvent = (type, payload) => {
       document.getElementById('verBadge').textContent = 'v' + (payload.version || '0.1.0');
       app.state = payload.state || {};
       document.getElementById('modsDirLabel').textContent = app.state.mods_dir || 'Not set';
-      document.getElementById('musicDirLabel').textContent = app.state.music_dir || 'None selected yet';
+      const fileCount = (app.state.music_files || []).length;
+      document.getElementById('musicDirLabel').textContent = app.state.music_dir
+        ? app.state.music_dir + (fileCount ? ` (+ ${fileCount} added file${fileCount === 1 ? '' : 's'})` : '')
+        : (fileCount ? `${fileCount} individual audio file${fileCount === 1 ? '' : 's'} added` : 'None selected yet');
       const emuExeEl = document.getElementById('emuExeLabel');
       if (emuExeEl) emuExeEl.textContent = app.state.emulator_exe || 'Not set';
       app.tracks = payload.tracks || [];
       document.getElementById('statSongs').textContent = `${app.tracks.length} track${app.tracks.length === 1 ? '' : 's'}`;
-      document.getElementById('statSongsSub').textContent = app.state.music_dir ? app.state.music_dir.split(/[\\/]/).pop() : 'No folder linked';
+      document.getElementById('statSongsSub').textContent = app.state.music_dir
+        ? app.state.music_dir.split(/[\\/]/).pop()
+        : (fileCount ? `${fileCount} added file${fileCount === 1 ? '' : 's'}` : 'No folder linked');
       applyConfigToUi(payload.config);
       applyStatus(payload.status);
       applyPlayer(payload.player);

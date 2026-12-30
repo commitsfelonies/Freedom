@@ -51,6 +51,8 @@ impl Default for FreedomToml {
 pub struct LauncherState {
     pub mods_dir: String,
     pub music_dir: String,
+    #[serde(default)]
+    pub music_files: Vec<String>,
     pub emulator_exe: String,
     pub volume: f32,
     pub shuffle: bool,
@@ -63,6 +65,7 @@ impl Default for LauncherState {
         Self {
             mods_dir: detect_mods_dir(),
             music_dir: String::new(),
+            music_files: Vec::new(),
             emulator_exe: detect_emulator_exe(),
             volume: 0.85,
             shuffle: false,

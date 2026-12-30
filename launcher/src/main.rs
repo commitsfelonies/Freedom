@@ -44,6 +44,7 @@ enum IpcCmd {
     WinDrag,
     PickModsDir,
     PickMusicDir,
+    PickMusicFiles,
     PickIconImage,
     ResetIconImage,
     PickEmulatorExe,
@@ -202,11 +203,7 @@ fn main() {
     } else {
         FreedomToml::default()
     };
-    let tracks = if !state.music_dir.is_empty() {
-        audio::scan_folder(&state.music_dir)
-    } else {
-        Vec::new()
-    };
+    let tracks = audio::build_library(&state.music_dir, &state.music_files);
 
     let player = PlayerHandle::start(state.volume, state.shuffle, state.repeat);
     player.send(PlayerCmd::SetTracks(tracks.clone()));
@@ -318,21 +315,51 @@ fn main() {
                             .pick_folder()
                         {
                             let path = dir.to_string_lossy().to_string();
-                            let scanned = audio::scan_folder(&path);
-                            let count = scanned.len();
                             if let Ok(mut g) = ctx.lock() {
                                 g.state.music_dir = path;
+                                let scanned = audio::build_library(&g.state.music_dir, &g.state.music_files);
+                                let count = scanned.len();
                                 g.tracks = scanned.clone();
                                 g.player.send(PlayerCmd::SetTracks(scanned));
                                 let _ = config::save_state(&g.state);
                                 push_init_state(&webview, &g);
-                                emit_js(&webview, "toast", json!({ "kind": "ok", "msg": format!("Loaded {count} track(s) from folder") }));
+                                emit_js(&webview, "toast", json!({ "kind": "ok", "msg": format!("Loaded {count} track(s)") }));
+                            }
+                        }
+                    }
+                    IpcCmd::PickMusicFiles => {
+                        if let Some(files) = rfd::FileDialog::new()
+                            .set_title("Select audio file(s) to add")
+                            .add_filter("Audio Files", &["mp3", "flac", "wav", "m4a", "aac", "ogg"])
+                            .pick_files()
+                        {
+                            if let Ok(mut g) = ctx.lock() {
+                                let mut added = 0usize;
+                                for f in files {
+                                    let path = f.to_string_lossy().to_string();
+                                    let already = g.state.music_files.iter().any(|p| p.eq_ignore_ascii_case(&path));
+                                    if !already && audio::is_supported_audio(&f) {
+                                        g.state.music_files.push(path);
+                                        added += 1;
+                                    }
+                                }
+                                let scanned = audio::build_library(&g.state.music_dir, &g.state.music_files);
+                                g.tracks = scanned.clone();
+                                g.player.send(PlayerCmd::SetTracks(scanned));
+                                let _ = config::save_state(&g.state);
+                                push_init_state(&webview, &g);
+                                let msg = if added > 0 {
+                                    format!("Added {added} audio file(s)")
+                                } else {
+                                    "Selected file(s) already in library".to_string()
+                                };
+                                emit_js(&webview, "toast", json!({ "kind": "ok", "msg": msg }));
                             }
                         }
                     }
                     IpcCmd::RescanMusic => {
                         if let Ok(mut g) = ctx.lock() {
-                            let scanned = audio::scan_folder(&g.state.music_dir);
+                            let scanned = audio::build_library(&g.state.music_dir, &g.state.music_files);
                             let count = scanned.len();
                             g.tracks = scanned.clone();
                             g.player.send(PlayerCmd::SetTracks(scanned));
