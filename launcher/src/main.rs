@@ -69,6 +69,7 @@ enum IpcCmd {
     PlayerRepeat { mode: u8 },
     InstallLocalAsi,
     InstallAsiUpdate { include_prerelease: bool },
+    SwitchToHeadlessPlayer,
     CheckUpdates { include_prerelease: bool },
     InstallUpdate { include_prerelease: bool },
     RestartLauncher,
@@ -196,15 +197,43 @@ fn install_local_asi(mods_dir: &str) -> Result<String, String> {
     }
 }
 
+fn run_headless_player(state: LauncherState, tracks: Vec<TrackInfo>) {
+    let player = PlayerHandle::start(state.volume, state.shuffle, state.repeat);
+    player.send(PlayerCmd::SetTracks(tracks.clone()));
+    if !tracks.is_empty() {
+        player.send(PlayerCmd::PlayIndex(0));
+    }
+    let mut smtc = SmtcBridge::new(std::ptr::null_mut(), player.clone());
+    loop {
+        std::thread::sleep(Duration::from_millis(400));
+        let snap = player.snapshot();
+        smtc.update(&snap);
+    }
+}
+
 fn main() {
     update::cleanup_old_files();
     let state = config::load_state();
+    let tracks = audio::build_library(&state.music_dir, &state.music_files);
+
+    // Low-RAM standalone local audio mode (no window, no WebView2).
+    if std::env::args().any(|a| a == "--headless-player") {
+        run_headless_player(state, tracks);
+        return;
+    }
+
+    // Store WebView2 cache/profile under %APPDATA%\FreedomLauncher\WebView2 (out of OneDrive / mods folder).
+    let webview_dir = config::app_data_dir().join("WebView2");
+    let _ = std::fs::create_dir_all(&webview_dir);
+    if std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_none() {
+        std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", &webview_dir);
+    }
+
     let toml = if !state.mods_dir.is_empty() {
         config::load_toml(&state.mods_dir)
     } else {
         FreedomToml::default()
     };
-    let tracks = audio::build_library(&state.music_dir, &state.music_files);
 
     let player = PlayerHandle::start(state.volume, state.shuffle, state.repeat);
     player.send(PlayerCmd::SetTracks(tracks.clone()));
@@ -259,6 +288,7 @@ fn main() {
 
     let mut init_sent = false;
     let mut startup_update_checked = false;
+    let mut last_snap_key = String::new();
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
         match event {
@@ -273,8 +303,21 @@ fn main() {
                     }
                 }
                 let snap = player.snapshot();
-                smtc.update(&snap);
-                emit_js(&webview, "player", json!(snap));
+                let key = format!(
+                    "{}|{:?}|{}|{}|{:.2}|{}|{}",
+                    snap.status,
+                    snap.current_index,
+                    snap.position_ms / 500,
+                    snap.track_count,
+                    snap.volume,
+                    snap.shuffle,
+                    snap.repeat
+                );
+                if snap.status == "playing" || key != last_snap_key {
+                    last_snap_key = key;
+                    smtc.update(&snap);
+                    emit_js(&webview, "player", json!(snap));
+                }
             }
             Event::UserEvent(UserEvent::Ipc(raw)) => {
                 let Ok(cmd) = serde_json::from_str::<IpcCmd>(&raw) else {
@@ -637,6 +680,13 @@ fn main() {
                                 payload: json!(res),
                             });
                         });
+                    }
+                    IpcCmd::SwitchToHeadlessPlayer => {
+                        if let Ok(exe) = std::env::current_exe() {
+                            let _ = Command::new(exe).arg("--headless-player").spawn();
+                        }
+                        player.send(PlayerCmd::Stop);
+                        *control_flow = ControlFlow::Exit;
                     }
                     IpcCmd::RestartLauncher => {
                         if let Ok(exe) = std::env::current_exe() {

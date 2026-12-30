@@ -32,40 +32,37 @@
     background: var(--bg); color: var(--text);
   }
 
-  /* Animated Vice City Twilight Background */
+  /* Low-Overhead Vice City Twilight Background (zero continuous blur recomposition) */
   .bg-scene {
     position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
     background:
-      radial-gradient(1100px 620px at 18% -10%, rgba(255, 46, 136, 0.24), transparent 62%),
-      radial-gradient(900px 540px at 90% 10%, rgba(0, 229, 209, 0.16), transparent 60%),
-      radial-gradient(1000px 640px at 55% 115%, rgba(255, 122, 61, 0.22), transparent 62%),
+      radial-gradient(1000px 580px at 16% -8%, rgba(255, 46, 136, 0.28), transparent 62%),
+      radial-gradient(860px 520px at 92% 8%, rgba(0, 229, 209, 0.18), transparent 60%),
+      radial-gradient(960px 600px at 56% 112%, rgba(255, 122, 61, 0.22), transparent 62%),
       linear-gradient(165deg, #090412 0%, #140826 52%, #1d092b 100%);
   }
   .orb {
-    position: absolute; border-radius: 50%; filter: blur(85px); opacity: 0.42;
-    animation: drift 16s ease-in-out infinite alternate;
+    position: absolute; border-radius: 50%; opacity: 0.28; pointer-events: none;
   }
-  .orb.o1 { width: 420px; height: 420px; background: var(--pink); top: -110px; left: -80px; }
-  .orb.o2 { width: 380px; height: 380px; background: var(--cyan); bottom: -90px; right: -80px; animation-duration: 20s; animation-delay: -5s; }
-  .orb.o3 { width: 320px; height: 320px; background: var(--coral); top: 45%; left: 55%; animation-duration: 24s; animation-delay: -9s; opacity: 0.26; }
-  @keyframes drift {
-    0% { transform: translate(0, 0) scale(1); }
-    100% { transform: translate(54px, -38px) scale(1.12); }
-  }
-  /* Subtle scrolling horizon grid */
+  .orb.o1 { width: 520px; height: 520px; background: radial-gradient(circle, rgba(255,46,136,0.55), transparent 70%); top: -180px; left: -120px; }
+  .orb.o2 { width: 480px; height: 480px; background: radial-gradient(circle, rgba(0,229,209,0.45), transparent 70%); bottom: -160px; right: -120px; }
+  .orb.o3 { width: 400px; height: 400px; background: radial-gradient(circle, rgba(255,122,61,0.38), transparent 70%); top: 38%; left: 52%; opacity: 0.18; }
+  /* Subtle static horizon grid (avoids per-frame GPU mask/perspective repaints) */
   .horizon-grid {
-    position: absolute; left: -20%; right: -20%; bottom: -40px; height: 46%;
+    position: absolute; left: -15%; right: -15%; bottom: -30px; height: 42%;
     background-image:
-      linear-gradient(to right, rgba(255, 46, 136, 0.10) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(0, 229, 209, 0.12) 1px, transparent 1px);
+      linear-gradient(to right, rgba(255, 46, 136, 0.08) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(0, 229, 209, 0.10) 1px, transparent 1px);
     background-size: 64px 42px;
     transform: perspective(500px) rotateX(68deg);
-    mask-image: linear-gradient(to top, rgba(0,0,0,0.55) 0%, transparent 90%);
-    animation: gridScroll 14s linear infinite;
+    mask-image: linear-gradient(to top, rgba(0,0,0,0.45) 0%, transparent 90%);
   }
-  @keyframes gridScroll {
-    from { background-position: 0 0; }
-    to { background-position: 0 42px; }
+  /* Pause all non-essential animations when unfocused, minimized, or reduced motion is preferred */
+  body.paused *, body.paused *::before, body.paused *::after {
+    animation-play-state: paused !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
   }
 
   /* Signature Smooth Cursor-Following Spotlight & Dual Ring */
@@ -98,7 +95,7 @@
     height: 44px; display: flex; align-items: center; justify-content: space-between;
     padding: 0 10px 0 18px;
     border-bottom: 1px solid rgba(255,255,255,0.06);
-    background: rgba(10, 5, 20, 0.55); backdrop-filter: blur(18px);
+    background: rgba(12, 6, 24, 0.90);
     -webkit-app-region: drag;
   }
   .tb-left { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; letter-spacing: 0.6px; }
@@ -124,7 +121,7 @@
   .sidebar {
     width: 228px; padding: 20px 14px; display: flex; flex-direction: column; gap: 10px;
     border-right: 1px solid rgba(255,255,255,0.06);
-    background: rgba(12, 6, 26, 0.45); backdrop-filter: blur(20px);
+    background: rgba(13, 6, 28, 0.86);
     position: relative;
   }
   .brand-lockup {
@@ -236,10 +233,10 @@
   .page-head h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.4px; }
   .page-head p { color: var(--muted); font-size: 13.5px; margin-top: 4px; }
 
-  /* Magnetic Glass Cards */
+  /* Magnetic Glass Cards (low-GPU translucent surface without continuous full-card blur) */
   .card {
     position: relative; overflow: hidden;
-    background: var(--glass); backdrop-filter: blur(22px);
+    background: rgba(20, 10, 38, 0.84);
     border: 1px solid var(--border); border-radius: 18px;
     padding: 20px; transition: transform 0.25s var(--ease), border-color 0.25s var(--ease), box-shadow 0.25s var(--ease);
   }
@@ -269,9 +266,9 @@
   .hero-eagle::before {
     content: ""; position: absolute; inset: 4px; border-radius: 50%;
     background: conic-gradient(from 0deg, var(--pink), var(--coral), var(--gold), var(--cyan), var(--violet), var(--pink));
-    filter: blur(18px); opacity: 0.55; animation: spin 9s linear infinite;
+    opacity: 0.35;
   }
-  .hero-eagle img { position: relative; width: 148px; height: 148px; object-fit: contain; filter: drop-shadow(0 12px 24px rgba(0,0,0,0.55)); animation: floatY 4.5s ease-in-out infinite; }
+  .hero-eagle img { position: relative; width: 148px; height: 148px; object-fit: contain; filter: drop-shadow(0 12px 24px rgba(0,0,0,0.55)); }
   @keyframes spin { to { transform: rotate(360deg); } }
   @keyframes floatY { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
 
@@ -433,7 +430,7 @@
   /* Persistent Bottom Player Bar */
   .player-bar {
     position: fixed; left: 228px; right: 0; bottom: 0; height: 78px; z-index: 20;
-    background: rgba(12, 5, 25, 0.84); backdrop-filter: blur(26px);
+    background: rgba(12, 5, 25, 0.94);
     border-top: 1px solid rgba(255,46,136,0.28);
     display: flex; align-items: center; gap: 18px; padding: 0 24px;
     transform: translateY(110%); opacity: 0; pointer-events: none;
@@ -636,6 +633,7 @@
             <button class="btn btn-primary" onclick="selectMode('freedom','freedom-launcher.exe')">&#9733; Use for In-Game Radio</button>
             <button class="btn" onclick="sendIpc('pick_music_dir')">&#128193; Link Folder</button>
             <button class="btn btn-cyan" id="btnAddMusicFile" onclick="sendIpc('pick_music_files')">&#9835; Add File</button>
+            <button class="btn" id="btnHeadlessPlayer" onclick="sendIpc('switch_to_headless_player')" title="Close launcher UI and keep local playback running with minimal RAM/CPU">&#9889; Low-RAM Headless Mode</button>
           </div>
         </div>
 
@@ -810,7 +808,8 @@
             <button class="btn btn-sm btn-primary" onclick="sendIpc('install_local_asi')">&#10515; Install freedom.asi</button>
           </div>
           <div id="asiShaLabel" class="stat-sub" style="margin-top:10px;font-family:Consolas,monospace;">—</div>
-          <div class="stat-sub" style="margin-top:6px;">Freedom Launcher only installs <code>freedom.asi</code> and never launches or modifies emulator executables.</div>
+          <div class="stat-sub" style="margin-top:6px;">Freedom Launcher only installs <code>freedom.asi</code> and never launches or modifies emulator executables. For <strong>Melo Desktop</strong>, <strong>Spotify Desktop</strong>, and <strong>Apple Music</strong>, you can close this launcher completely while playing &mdash; <code>freedom.asi</code> runs standalone.</div>
+          <div class="stat-sub" style="margin-top:6px;">Browser profile cache is stored under <code>%APPDATA%\FreedomLauncher\WebView2</code> (outside OneDrive and your mods folder).</div>
         </div>
 
         <div class="card" style="margin-bottom:16px;">
@@ -933,34 +932,56 @@ document.getElementById('titlebar').addEventListener('mousedown', (e) => {
   if (e.button === 0) sendIpc('win_drag');
 });
 
-// Smooth Cursor Spotlight + Dual Ring (60/120fps lerp)
+// Event-driven Cursor Spotlight + Dual Ring (idles at 0% CPU when mouse stops or window loses focus)
 let mx = window.innerWidth / 2, my = window.innerHeight / 2;
 let gx = mx, gy = my, rx = mx, ry = my;
+let cursorRaf = 0;
 const glow = document.getElementById('cursorGlow');
 const ring = document.getElementById('cursorRing');
+
+function stepCursor() {
+  gx += (mx - gx) * 0.16; gy += (my - gy) * 0.16;
+  rx += (mx - rx) * 0.34; ry += (my - ry) * 0.34;
+  glow.style.left = gx + 'px'; glow.style.top = gy + 'px';
+  ring.style.left = rx + 'px'; ring.style.top = ry + 'px';
+  if (Math.abs(mx - gx) > 0.5 || Math.abs(my - gy) > 0.5 || Math.abs(mx - rx) > 0.5 || Math.abs(my - ry) > 0.5) {
+    cursorRaf = requestAnimationFrame(stepCursor);
+  } else {
+    cursorRaf = 0;
+  }
+}
+function wakeCursor() {
+  if (!cursorRaf && !document.hidden) cursorRaf = requestAnimationFrame(stepCursor);
+}
 
 window.addEventListener('mousemove', (e) => {
   mx = e.clientX; my = e.clientY;
   glow.style.opacity = '1'; ring.style.opacity = '1';
   const hit = e.target.closest('button, .mode-card, .track, .switch, input, select');
   ring.classList.toggle('active', !!hit);
-  // Card spotlight highlight
   const card = e.target.closest('.card');
   if (card) {
     const r = card.getBoundingClientRect();
     card.style.setProperty('--mx', `${e.clientX - r.left}px`);
     card.style.setProperty('--my', `${e.clientY - r.top}px`);
   }
-});
+  wakeCursor();
+}, { passive: true });
 window.addEventListener('mouseleave', () => { glow.style.opacity = '0'; ring.style.opacity = '0'; });
 
-(function animCursor() {
-  gx += (mx - gx) * 0.12; gy += (my - gy) * 0.12;
-  rx += (mx - rx) * 0.28; ry += (my - ry) * 0.28;
-  glow.style.left = gx + 'px'; glow.style.top = gy + 'px';
-  ring.style.left = rx + 'px'; ring.style.top = ry + 'px';
-  requestAnimationFrame(animCursor);
-})();
+function syncPauseState() {
+  const inactive = document.hidden || !document.hasFocus();
+  document.body.classList.toggle('paused', inactive);
+  if (inactive && cursorRaf) {
+    cancelAnimationFrame(cursorRaf);
+    cursorRaf = 0;
+    glow.style.opacity = '0';
+    ring.style.opacity = '0';
+  }
+}
+document.addEventListener('visibilitychange', syncPauseState);
+window.addEventListener('blur', syncPauseState);
+window.addEventListener('focus', syncPauseState);
 
 // Button ripple micro-interaction
 document.addEventListener('click', (e) => {
