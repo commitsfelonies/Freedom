@@ -729,38 +729,28 @@
       <!-- SETUP & LOGS -->
       <section class="page" id="page-setup">
         <div class="page-head">
-          <div><h1>Setup &amp; Logs</h1><p>Manage your mods folder, emulator launcher path, and inspect live <code>freedom.log</code> output.</p></div>
+          <div><h1>Setup &amp; Logs</h1><p>Manage your mods folder, install <code>freedom.asi</code> to detected runtimes, and inspect live <code>freedom.log</code> output.</p></div>
         </div>
 
-        <div class="grid-2">
-          <div class="card">
-            <div class="stat-label">Mods Folder</div>
-            <div id="modsDirLabel" style="font-size:13px;margin:8px 0 12px;word-break:break-all;color:#e2d5f4;">Not set</div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn btn-sm btn-cyan" onclick="sendIpc('pick_mods_dir')">&#128193; Change Folder</button>
-              <button class="btn btn-sm" onclick="sendIpc('open_mods_dir')">Open Folder</button>
-              <button class="btn btn-sm btn-primary" onclick="sendIpc('install_local_asi')">&#10515; Install freedom.asi</button>
-            </div>
-            <div id="asiShaLabel" class="stat-sub" style="margin-top:10px;font-family:Consolas,monospace;">—</div>
+        <div class="card" style="margin-bottom:16px;">
+          <div class="stat-label">Active Mods Folder</div>
+          <div id="modsDirLabel" style="font-size:13px;margin:8px 0 12px;word-break:break-all;color:#e2d5f4;">Not set</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-sm btn-cyan" onclick="sendIpc('pick_mods_dir')">&#128193; Change Folder</button>
+            <button class="btn btn-sm" onclick="sendIpc('open_mods_dir')">Open Folder</button>
+            <button class="btn btn-sm btn-primary" onclick="sendIpc('install_local_asi')">&#10515; Install freedom.asi</button>
           </div>
-
-          <div class="card">
-            <div class="stat-label">Emulator / Launcher Executable</div>
-            <div id="emuExeLabel" style="font-size:13px;margin:8px 0 12px;word-break:break-all;color:#e2d5f4;">Not set</div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn btn-sm btn-cyan" onclick="sendIpc('pick_emulator_exe')">&#128193; Browse .exe</button>
-              <button class="btn btn-sm btn-primary" onclick="sendIpc('launch_emulator')">&#9654; Launch Now</button>
-            </div>
-            <div class="stat-sub" style="margin-top:10px;">Freedom never modifies or redistributes emulator/game files.</div>
-          </div>
+          <div id="asiShaLabel" class="stat-sub" style="margin-top:10px;font-family:Consolas,monospace;">—</div>
+          <div class="stat-sub" style="margin-top:6px;">Freedom Launcher only installs <code>freedom.asi</code> and never launches or modifies emulator executables.</div>
         </div>
 
         <div class="card" style="margin-bottom:16px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-            <div class="stat-label">Detected Emulators &amp; Ports</div>
+            <div class="stat-label">Detected Emulators &amp; Ports (Top 9)</div>
             <button class="btn btn-sm btn-primary" onclick="sendIpc('install_local_asi')">&#10515; Install to All Detected</button>
           </div>
           <div id="emuList" class="stat-sub">Scanning...</div>
+          <div class="stat-sub" style="margin-top:10px;">Note: <b>PengVIn</b> is Linux-native and uses <code>.so</code> plugins instead of Windows <code>.asi</code> files (path: <code>~/.local/share/PengVIn/mods</code>).</div>
         </div>
 
         <div class="card">
@@ -1014,7 +1004,7 @@ function applyStatus(st) {
   const emuList = document.getElementById('emuList');
   if (emuList) {
     if (!emuCount) {
-      emuList.innerHTML = 'No supported runtimes auto-detected (Suspect, Larp More Better, VODKA Continued, Darner, VIctory). You can select a custom mods folder above.';
+      emuList.innerHTML = 'No supported runtimes auto-detected (Suspect, Darner, Larp More Better, VODKA Continued, VIctory, Coroq, Mandy, Clancy). You can select a custom mods folder above.';
     } else {
       emuList.innerHTML = (st.emulators || []).map(e =>
         `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.05);">
@@ -1160,7 +1150,8 @@ window.__freedomEvent = (type, payload) => {
       app.state = payload.state || {};
       document.getElementById('modsDirLabel').textContent = app.state.mods_dir || 'Not set';
       document.getElementById('musicDirLabel').textContent = app.state.music_dir || 'None selected yet';
-      document.getElementById('emuExeLabel').textContent = app.state.emulator_exe || 'Not set';
+      const emuExeEl = document.getElementById('emuExeLabel');
+      if (emuExeEl) emuExeEl.textContent = app.state.emulator_exe || 'Not set';
       app.tracks = payload.tracks || [];
       document.getElementById('statSongs').textContent = `${app.tracks.length} track${app.tracks.length === 1 ? '' : 's'}`;
       document.getElementById('statSongsSub').textContent = app.state.music_dir ? app.state.music_dir.split(/[\\/]/).pop() : 'No folder linked';
@@ -1175,7 +1166,8 @@ window.__freedomEvent = (type, payload) => {
       applyStatus(payload);
     } else if (type === 'state') {
       app.state = payload;
-      document.getElementById('emuExeLabel').textContent = payload.emulator_exe || 'Not set';
+      const emuExeEl = document.getElementById('emuExeLabel');
+      if (emuExeEl) emuExeEl.textContent = payload.emulator_exe || 'Not set';
     } else if (type === 'tracks') {
       app.tracks = payload || [];
       document.getElementById('statSongs').textContent = `${app.tracks.length} track${app.tracks.length === 1 ? '' : 's'}`;

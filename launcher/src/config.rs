@@ -188,6 +188,33 @@ pub fn detect_emulators() -> Vec<DetectedEmulator> {
         if victory_dir.is_dir() {
             push("victory", "VIctory", victory_dir.join("mods"));
         }
+
+        // 5. Coroq
+        let coroq_dir = l.join("coroq");
+        if coroq_dir.is_dir() {
+            push("coroq", "Coroq", coroq_dir.join("mods"));
+        }
+
+        // 6. Mandy (AppData path if present)
+        let mandy_dir = l.join("Mandy");
+        if mandy_dir.is_dir() {
+            push("mandy", "Mandy", mandy_dir.join("mods"));
+        }
+
+        // 7. Clancy (clancy-larp: %LOCALAPPDATA%\clancy\mods)
+        let clancy_dir = l.join("clancy");
+        if clancy_dir.is_dir() {
+            push("clancy", "Clancy (clancy-larp)", clancy_dir.join("mods"));
+        }
+    }
+
+    // 8. PengVIn (Linux-native runtime: ~/.local/share/PengVIn/mods)
+    #[cfg(unix)]
+    if let Some(home) = std::env::var_os("HOME") {
+        let pv = PathBuf::from(home).join(".local").join("share").join("PengVIn");
+        if pv.is_dir() {
+            push("pengvin", "PengVIn (Linux)", pv.join("mods"));
+        }
     }
 
     // Portable installs across fixed drives (depth 2) — never hardcode game folder names
@@ -233,6 +260,21 @@ pub fn detect_emulators() -> Vec<DetectedEmulator> {
                         push("darner", "Darner", sp.join("mods"));
                     } else if low_name == "victory" && sp.join("mods").is_dir() {
                         push("victory", "VIctory", sp.join("mods"));
+                    } else if low_name == "coroq"
+                        || sp.join("coroq.exe").is_file()
+                    {
+                        push("coroq", "Coroq", sp.join("mods"));
+                    } else if sp.join("mandy-launcher.exe").is_file()
+                        || sp.join("leonida.exe").is_file()
+                        || (low_name == "mandy" && sp.join("mods").is_dir())
+                    {
+                        push("mandy", "Mandy", sp.join("mods"));
+                    } else if sp.join("clancy.exe").is_file()
+                        || sp.join("Clancy Launcher.exe").is_file()
+                        || (low_name.starts_with("clancy") && sp.join("mods").is_dir())
+                    {
+                        // Clancy loads <clancy-root>\mods, <exe-dir>\mods, and %LOCALAPPDATA%\clancy\mods
+                        push("clancy", "Clancy (clancy-larp)", sp.join("mods"));
                     }
                 }
             }
