@@ -118,32 +118,75 @@ fn push_init_state(webview: &wry::WebView, ctx: &AppCtx) {
     );
 }
 
-fn install_local_asi(mods_dir: &str) -> Result<String, String> {
-    if mods_dir.trim().is_empty() {
-        return Err("Choose a mods folder first.".into());
+fn same_path(a: &std::path::Path, b: &std::path::Path) -> bool {
+    match (a.canonicalize(), b.canonicalize()) {
+        (Ok(ca), Ok(cb)) => ca == cb,
+        _ => a.to_string_lossy().eq_ignore_ascii_case(&b.to_string_lossy()),
     }
-    let dir = std::path::Path::new(mods_dir);
-    if !dir.is_dir() {
-        return Err("Selected mods folder does not exist.".into());
-    }
-    // Check sibling freedom.asi next to freedom-launcher.exe, else open file picker.
+}
+
+fn find_source_asi() -> Option<std::path::PathBuf> {
     let sibling = std::env::current_exe()
         .ok()
         .and_then(|e| e.parent().map(|p| p.join("freedom.asi")));
-    let src = if let Some(s) = sibling.filter(|p| p.is_file()) {
-        s
-    } else if let Some(picked) = rfd::FileDialog::new()
+    if let Some(s) = sibling.filter(|p| p.is_file()) {
+        return Some(s);
+    }
+    rfd::FileDialog::new()
         .set_title("Select freedom.asi to install")
         .add_filter("ASI Plugin", &["asi", "dll"])
         .pick_file()
-    {
-        picked
+}
+
+fn install_local_asi(mods_dir: &str) -> Result<String, String> {
+    let src = find_source_asi().ok_or_else(|| "Install cancelled.".to_string())?;
+    let emulators = config::detect_emulators();
+
+    // Collect all detected emulator mods folders, plus any custom manually selected folder.
+    let mut targets: Vec<(String, std::path::PathBuf)> = emulators
+        .iter()
+        .map(|e| (e.name.clone(), std::path::PathBuf::from(&e.mods_dir)))
+        .collect();
+    if targets.is_empty() && !mods_dir.trim().is_empty() {
+        targets.push(("Custom".into(), std::path::PathBuf::from(mods_dir)));
+    }
+    if targets.is_empty() {
+        return Err("No supported emulator detected. Choose a mods folder in Setup & Logs.".into());
+    }
+
+    let mut installed_names = Vec::new();
+    let mut skipped_names = Vec::new();
+    let mut errors = Vec::new();
+
+    for (name, dir) in targets {
+        if !dir.is_dir() {
+            if let Err(e) = std::fs::create_dir_all(&dir) {
+                errors.push(format!("{name}: {e}"));
+                continue;
+            }
+        }
+        let dst = dir.join("freedom.asi");
+        if same_path(&src, &dst) {
+            skipped_names.push(name);
+            continue;
+        }
+        match std::fs::copy(&src, &dst) {
+            Ok(_) => installed_names.push(name),
+            Err(e) => errors.push(format!("{name}: {e}")),
+        }
+    }
+
+    if !installed_names.is_empty() {
+        let mut msg = format!("Installed freedom.asi to {}", installed_names.join(", "));
+        if !errors.is_empty() {
+            msg.push_str(&format!(" ({} failed)", errors.len()));
+        }
+        Ok(msg)
+    } else if !skipped_names.is_empty() && errors.is_empty() {
+        Ok("freedom.asi is already installed at the target location.".into())
     } else {
-        return Err("Install cancelled.".into());
-    };
-    let dst = dir.join("freedom.asi");
-    std::fs::copy(&src, &dst).map_err(|e| format!("Copy failed (close the emulator first): {e}"))?;
-    Ok(format!("Installed freedom.asi into {}", dir.display()))
+        Err(format!("Install failed: {}", errors.join(" | ")))
+    }
 }
 
 fn main() {
@@ -359,9 +402,20 @@ fn main() {
                         }
                     }
                     IpcCmd::InstallLocalAsi => {
-                        let mods_dir = ctx.lock().map(|g| g.state.mods_dir.clone()).unwrap_or_default();
+                        let mut mods_dir = ctx.lock().map(|g| g.state.mods_dir.clone()).unwrap_or_default();
                         match install_local_asi(&mods_dir) {
                             Ok(msg) => {
+                                // If state pointed at the launcher folder or was empty, switch to the first detected emulator.
+                                let emus = config::detect_emulators();
+                                if let Some(first) = emus.first() {
+                                    if mods_dir.is_empty() || !emus.iter().any(|e| e.mods_dir.eq_ignore_ascii_case(&mods_dir)) {
+                                        mods_dir = first.mods_dir.clone();
+                                        if let Ok(mut g) = ctx.lock() {
+                                            g.state.mods_dir = mods_dir.clone();
+                                            let _ = config::save_state(&g.state);
+                                        }
+                                    }
+                                }
                                 emit_js(&webview, "status", json!(config::asi_status(&mods_dir)));
                                 emit_js(&webview, "toast", json!({ "kind": "ok", "msg": msg }));
                             }

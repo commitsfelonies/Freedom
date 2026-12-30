@@ -224,7 +224,7 @@
 
   /* Buttons */
   .btn {
-    position: relative; overflow: hidden;
+    position: relative; overflow: hidden; white-space: nowrap;
     border: 1px solid var(--border); border-radius: 12px;
     padding: 10px 18px; font-size: 13.5px; font-weight: 700; cursor: pointer;
     background: rgba(255,255,255,0.06); color: var(--text);
@@ -498,9 +498,8 @@
             <h2>YOUR STATION.<br>YOUR SOUND.</h2>
             <p>Control your custom in-game radio station in style — play your own local song folder with the built-in player, route <strong>Melo Desktop</strong>, or follow <em>any</em> Windows media app, complete with analog FM tune-in FX.</p>
             <div class="hero-actions">
-              <button class="btn btn-primary" onclick="sendIpc('launch_emulator')">&#9654; Launch Emulator</button>
-              <button class="btn btn-cyan" onclick="sendIpc('install_local_asi')">&#10515; Install freedom.asi</button>
-              <button class="btn" onclick="sendIpc('launch_melo')">&#9836; Open Melo</button>
+              <button class="btn btn-primary" onclick="sendIpc('install_local_asi')">&#10515; Install freedom.asi</button>
+              <button class="btn btn-cyan" onclick="sendIpc('launch_melo')">&#9836; Open Melo</button>
             </div>
           </div>
           <div class="hero-eagle"><img id="heroLogo" src="__FREEDOM_LOGO__" alt="Freedom Emblem"></div>
@@ -750,6 +749,14 @@
           </div>
         </div>
 
+        <div class="card" style="margin-bottom:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <div class="stat-label">Detected Emulators &amp; Ports</div>
+            <button class="btn btn-sm btn-primary" onclick="sendIpc('install_local_asi')">&#10515; Install to All Detected</button>
+          </div>
+          <div id="emuList" class="stat-sub">Scanning...</div>
+        </div>
+
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
             <div class="stat-label">freedom.log (Last 220 lines)</div>
@@ -988,9 +995,29 @@ function applyStatus(st) {
   if (!st) return;
   app.status = st;
   const ok = st.installed;
+  const emuCount = (st.emulators || []).length;
   document.getElementById('statAsi').innerHTML = ok ? '<span class="dot ok"></span>Installed' : '<span class="dot warn"></span>Missing';
-  document.getElementById('statAsiSub').textContent = ok ? `${(st.size_bytes / 1024).toFixed(0)} KB · Ready` : 'Click Install freedom.asi';
+  document.getElementById('statAsiSub').textContent = ok
+    ? `${(st.size_bytes / 1024).toFixed(0)} KB · ${emuCount} runtime${emuCount === 1 ? '' : 's'} found`
+    : (emuCount ? `${emuCount} runtime${emuCount === 1 ? '' : 's'} detected` : 'Click Install freedom.asi');
   document.getElementById('asiShaLabel').textContent = ok && st.sha256 ? `SHA-256: ${st.sha256.slice(0, 24)}...` : 'freedom.asi not found in selected mods folder';
+
+  const emuList = document.getElementById('emuList');
+  if (emuList) {
+    if (!emuCount) {
+      emuList.innerHTML = 'No supported runtimes auto-detected (Suspect, Larp More Better, VODKA Continued, Darner, VIctory). You can select a custom mods folder above.';
+    } else {
+      emuList.innerHTML = (st.emulators || []).map(e =>
+        `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.05);">
+          <div style="min-width:0;">
+            <div style="font-size:13px;font-weight:700;color:#f4ecff;">${escapeHtml(e.name)}</div>
+            <div style="font-size:11.5px;color:var(--muted);word-break:break-all;">${escapeHtml(e.mods_dir)}</div>
+          </div>
+          <span style="font-size:11.5px;font-weight:700;margin-left:12px;white-space:nowrap;">${e.asi_installed ? '<span class="dot ok"></span>Installed' : '<span class="dot warn"></span>Ready'}</span>
+        </div>`
+      ).join('');
+    }
+  }
 
   const iconUrl = st.custom_icon_data_url || app.defaultLogo;
   if (iconUrl) document.getElementById('previewLogo').src = iconUrl;

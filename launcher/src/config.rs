@@ -72,6 +72,14 @@ impl Default for LauncherState {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DetectedEmulator {
+    pub id: String,
+    pub name: String,
+    pub mods_dir: String,
+    pub asi_installed: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AsiStatus {
     pub installed: bool,
     pub path: String,
@@ -81,6 +89,7 @@ pub struct AsiStatus {
     pub custom_icon_data_url: Option<String>,
     pub melo_installed: bool,
     pub melo_path: String,
+    pub emulators: Vec<DetectedEmulator>,
 }
 
 pub fn app_data_dir() -> PathBuf {
@@ -121,46 +130,122 @@ pub fn save_state(s: &LauncherState) -> Result<(), String> {
     std::fs::write(state_path(), json).map_err(|e| e.to_string())
 }
 
-pub fn detect_mods_dir() -> String {
-    let mut candidates = Vec::new();
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            if dir.join("freedom.asi").is_file() {
-                candidates.push(dir.to_path_buf());
-            }
-            let sub = dir.join("mods");
-            if sub.is_dir() {
-                candidates.push(sub);
-            }
+pub fn detect_emulators() -> Vec<DetectedEmulator> {
+    let mut found: Vec<DetectedEmulator> = Vec::new();
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+
+    let mut push = |id: &str, name: &str, mods_dir: PathBuf| {
+        let key = mods_dir
+            .canonicalize()
+            .unwrap_or_else(|_| mods_dir.clone())
+            .to_string_lossy()
+            .to_ascii_lowercase();
+        if !seen.insert(key) {
+            return;
+        }
+        let asi_installed = mods_dir.join("freedom.asi").is_file();
+        found.push(DetectedEmulator {
+            id: id.to_string(),
+            name: name.to_string(),
+            mods_dir: mods_dir.to_string_lossy().to_string(),
+            asi_installed,
+        });
+    };
+
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        let l = PathBuf::from(local);
+
+        // 1. Suspect (respects custom home.txt and legacy VIctorySuspect folder)
+        let suspect_dir = l.join("Suspect");
+        if suspect_dir.is_dir() {
+            let home_txt = suspect_dir.join("home.txt");
+            let base = std::fs::read_to_string(&home_txt)
+                .ok()
+                .map(|s| PathBuf::from(s.trim()))
+                .filter(|p| p.is_dir())
+                .unwrap_or(suspect_dir);
+            push("suspect", "Suspect", base.join("mods"));
+        }
+        let legacy_suspect = l.join("VIctorySuspect");
+        if legacy_suspect.is_dir() {
+            push("suspect", "Suspect (Legacy)", legacy_suspect.join("mods"));
+        }
+
+        // 2. Larp More Better (AppData path)
+        let larp_dir = l.join("larp");
+        if larp_dir.is_dir() {
+            push("larp", "Larp More Better", larp_dir.join("mods"));
+        }
+
+        // 3. Darner ("Da")
+        let darner_dir = l.join("darner");
+        if darner_dir.is_dir() {
+            push("darner", "Darner", darner_dir.join("mods"));
+        }
+
+        // 4. VIctory (victory-bogdy)
+        let victory_dir = l.join("victory");
+        if victory_dir.is_dir() {
+            push("victory", "VIctory", victory_dir.join("mods"));
         }
     }
-    // Scan fixed drives for common emulator/port launcher folders (depth 2)
+
+    // Portable installs across fixed drives (depth 2) — never hardcode game folder names
     for letter in b'C'..=b'Z' {
         let root = PathBuf::from(format!("{}:\\", letter as char));
         if !root.is_dir() {
             continue;
         }
-        let direct = root.join("Vodka Continued").join("mods");
-        if direct.is_dir() {
-            candidates.push(direct);
-        }
+        let mut dirs_to_check = vec![root.clone()];
         if let Ok(entries) = std::fs::read_dir(&root) {
             for e in entries.flatten() {
-                let sub = e.path().join("Vodka Continued").join("mods");
-                if sub.is_dir() {
-                    candidates.push(sub);
+                let p = e.path();
+                if p.is_dir() {
+                    dirs_to_check.push(p);
+                }
+            }
+        }
+        for dir in dirs_to_check {
+            if let Ok(subs) = std::fs::read_dir(&dir) {
+                for s in subs.flatten() {
+                    let sp = s.path();
+                    if !sp.is_dir() {
+                        continue;
+                    }
+                    let low_name = sp
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .map(|n| n.to_ascii_lowercase())
+                        .unwrap_or_default();
+                    if low_name.contains("vodka")
+                        || sp.join("vodka-continued-launcher.exe").is_file()
+                        || sp.join("vodka-continued.exe").is_file()
+                    {
+                        if sp.join("mods").is_dir()
+                            || sp.join("vodka-continued-launcher.exe").is_file()
+                            || sp.join("vodka-continued.exe").is_file()
+                        {
+                            push("vodka", "VODKA Continued", sp.join("mods"));
+                        }
+                    } else if sp.join("larp.exe").is_file() {
+                        push("larp", "Larp More Better", sp.join("mods"));
+                    } else if low_name == "darner" && sp.join("mods").is_dir() {
+                        push("darner", "Darner", sp.join("mods"));
+                    } else if low_name == "victory" && sp.join("mods").is_dir() {
+                        push("victory", "VIctory", sp.join("mods"));
+                    }
                 }
             }
         }
     }
-    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-        let l = PathBuf::from(local);
-        candidates.push(l.join("larp").join("mods"));
-    }
-    for c in candidates {
-        if c.is_dir() {
-            return c.to_string_lossy().to_string();
-        }
+
+    found
+}
+
+pub fn detect_mods_dir() -> String {
+    // Prefer a real detected emulator mods folder over the launcher's own directory.
+    if let Some(first) = detect_emulators().into_iter().next() {
+        return first.mods_dir;
     }
     String::new()
 }
@@ -208,6 +293,7 @@ pub fn asi_status(mods_dir: &str) -> AsiStatus {
     };
 
     let (custom_icon_name, custom_icon_data_url) = find_custom_icon(dir);
+    let emulators = detect_emulators();
 
     AsiStatus {
         installed,
@@ -218,6 +304,7 @@ pub fn asi_status(mods_dir: &str) -> AsiStatus {
         custom_icon_data_url,
         melo_installed: melo.is_some(),
         melo_path: melo.unwrap_or_default(),
+        emulators,
     }
 }
 
