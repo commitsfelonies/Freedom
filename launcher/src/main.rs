@@ -68,6 +68,7 @@ enum IpcCmd {
     PlayerShuffle { on: bool },
     PlayerRepeat { mode: u8 },
     InstallLocalAsi,
+    InstallAsiUpdate { include_prerelease: bool },
     CheckUpdates { include_prerelease: bool },
     InstallUpdate { include_prerelease: bool },
     RestartLauncher,
@@ -257,6 +258,7 @@ fn main() {
     });
 
     let mut init_sent = false;
+    let mut startup_update_checked = false;
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
         match event {
@@ -280,9 +282,29 @@ fn main() {
                 };
                 match cmd {
                     IpcCmd::Init => {
-                        if let Ok(g) = ctx.lock() {
+                        let (sha, include_pre) = if let Ok(g) = ctx.lock() {
                             push_init_state(&webview, &g);
                             init_sent = true;
+                            let st = config::asi_status(&g.state.mods_dir);
+                            (st.sha256, g.toml.auto_update_rc != "off")
+                        } else {
+                            (String::new(), false)
+                        };
+                        if !startup_update_checked {
+                            startup_update_checked = true;
+                            let p = proxy.clone();
+                            std::thread::spawn(move || {
+                                let res = update::check_updates(include_pre);
+                                let _ = p.send_event(UserEvent::Event {
+                                    name: "update".into(),
+                                    payload: json!(res),
+                                });
+                                let asi_res = update::check_asi_update(&sha, include_pre);
+                                let _ = p.send_event(UserEvent::Event {
+                                    name: "asi_update".into(),
+                                    payload: json!(asi_res),
+                                });
+                            });
                         }
                     }
                     IpcCmd::WinMinimize => window.set_minimized(true),
@@ -531,7 +553,47 @@ fn main() {
                             let _ = config::save_state(&g.state);
                         }
                     }
+                    IpcCmd::InstallAsiUpdate { include_prerelease } => {
+                        let (mods_dir, targets) = if let Ok(g) = ctx.lock() {
+                            let emus = config::detect_emulators();
+                            let mut dirs: Vec<std::path::PathBuf> = emus
+                                .iter()
+                                .map(|e| std::path::PathBuf::from(&e.mods_dir))
+                                .collect();
+                            if dirs.is_empty() && !g.state.mods_dir.trim().is_empty() {
+                                dirs.push(std::path::PathBuf::from(&g.state.mods_dir));
+                            }
+                            (g.state.mods_dir.clone(), dirs)
+                        } else {
+                            (String::new(), Vec::new())
+                        };
+                        emit_js(
+                            &webview,
+                            "asi_update",
+                            json!({
+                                "state": "downloading",
+                                "message": "Downloading and verifying freedom.asi..."
+                            }),
+                        );
+                        let p = proxy.clone();
+                        std::thread::spawn(move || {
+                            let res = update::install_asi_update(&targets, include_prerelease);
+                            let _ = p.send_event(UserEvent::Event {
+                                name: "asi_update".into(),
+                                payload: json!(res),
+                            });
+                            let st = config::asi_status(&mods_dir);
+                            let _ = p.send_event(UserEvent::Event {
+                                name: "status".into(),
+                                payload: json!(st),
+                            });
+                        });
+                    }
                     IpcCmd::CheckUpdates { include_prerelease } => {
+                        let installed_sha = ctx
+                            .lock()
+                            .map(|g| config::asi_status(&g.state.mods_dir).sha256)
+                            .unwrap_or_default();
                         emit_js(
                             &webview,
                             "update",
@@ -548,6 +610,11 @@ fn main() {
                             let _ = p.send_event(UserEvent::Event {
                                 name: "update".into(),
                                 payload: json!(res),
+                            });
+                            let asi_res = update::check_asi_update(&installed_sha, include_prerelease);
+                            let _ = p.send_event(UserEvent::Event {
+                                name: "asi_update".into(),
+                                payload: json!(asi_res),
                             });
                         });
                     }

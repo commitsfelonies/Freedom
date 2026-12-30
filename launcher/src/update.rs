@@ -14,10 +14,24 @@ const API_LIST_PATH: &str = "/repos/commitsfelonies/Freedom/releases?per_page=15
 const DL_HOST: &str = "github.com";
 const DL_OWNER: &str = "/commitsfelonies/";
 const ASSET_NAME: &str = "freedom-launcher.exe";
+const ASI_ASSET_NAME: &str = "freedom.asi";
 const CHECKSUMS_NAME: &str = "SHA256SUMS.txt";
 const MAX_JSON: usize = 1 << 20;
 const MAX_EXE: usize = 64 << 20;
+const MAX_ASI: usize = 16 << 20;
 const MAX_SUMS: usize = 64 << 10;
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AsiUpdateStatus {
+    /// missing | checking | up_to_date | outdated | downloading | updated | no_stable | error
+    pub state: String,
+    pub latest_version: Option<String>,
+    pub tag: Option<String>,
+    pub prerelease: bool,
+    pub sha256: Option<String>,
+    pub asset_size: Option<u64>,
+    pub message: String,
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct UpdateStatus {
@@ -139,6 +153,10 @@ fn asset_path_of(url: &str, tag: &str, asset: &str) -> Option<String> {
 }
 
 fn parse_release_obj(v: &serde_json::Value) -> Option<ReleaseInfo> {
+    parse_release_obj_for(v, ASSET_NAME)
+}
+
+fn parse_release_obj_for(v: &serde_json::Value, asset_name: &str) -> Option<ReleaseInfo> {
     if v["draft"].as_bool() == Some(true) {
         return None;
     }
@@ -148,9 +166,9 @@ fn parse_release_obj(v: &serde_json::Value) -> Option<ReleaseInfo> {
     let assets = v["assets"].as_array()?;
     let a = assets
         .iter()
-        .find(|x| x["name"].as_str() == Some(ASSET_NAME))?;
+        .find(|x| x["name"].as_str() == Some(asset_name))?;
     let url = a["browser_download_url"].as_str()?;
-    let asset_path = asset_path_of(url, &tag, ASSET_NAME)?;
+    let asset_path = asset_path_of(url, &tag, asset_name)?;
     let asset_size = a["size"].as_u64()?;
     let sha256 = a["digest"]
         .as_str()
@@ -183,12 +201,16 @@ fn parse_release_obj(v: &serde_json::Value) -> Option<ReleaseInfo> {
 }
 
 fn fetch_best_release(include_prerelease: bool) -> Result<Option<ReleaseInfo>, HttpErr> {
+    fetch_best_release_for(include_prerelease, ASSET_NAME)
+}
+
+fn fetch_best_release_for(include_prerelease: bool, asset_name: &str) -> Result<Option<ReleaseInfo>, HttpErr> {
     if !include_prerelease {
         match http_get(API_HOST, API_LATEST_PATH, "application/vnd.github+json", MAX_JSON) {
             Ok(bytes) => {
                 let v: serde_json::Value =
                     serde_json::from_slice(&bytes).map_err(|e| HttpErr::Other(format!("Invalid release data: {e}")))?;
-                return Ok(parse_release_obj(&v).filter(|r| !r.prerelease));
+                return Ok(parse_release_obj_for(&v, asset_name).filter(|r| !r.prerelease));
             }
             Err(HttpErr::Status(404, _)) => return Ok(None),
             Err(e) => return Err(e),
@@ -203,7 +225,7 @@ fn fetch_best_release(include_prerelease: bool) -> Result<Option<ReleaseInfo>, H
         .ok_or_else(|| HttpErr::Other("Unexpected GitHub response format.".into()))?;
     let mut best: Option<ReleaseInfo> = None;
     for item in arr {
-        if let Some(rel) = parse_release_obj(item) {
+        if let Some(rel) = parse_release_obj_for(item, asset_name) {
             if best.as_ref().is_none_or(|b| is_newer(&rel.tag, &b.tag)) {
                 best = Some(rel);
             }
@@ -286,7 +308,7 @@ pub fn check_updates(include_prerelease: bool) -> UpdateStatus {
     }
 }
 
-fn fetch_expected_sha256(rel: &ReleaseInfo) -> Result<String, String> {
+fn fetch_expected_sha256_for(rel: &ReleaseInfo, asset_name: &str) -> Result<String, String> {
     if let Some(digest) = &rel.sha256 {
         return Ok(digest.clone());
     }
@@ -304,17 +326,21 @@ fn fetch_expected_sha256(rel: &ReleaseInfo) -> Result<String, String> {
         let Some(hash) = parts.next() else { continue };
         let Some(name) = parts.next() else { continue };
         let clean_name = name.trim_start_matches('*');
-        if clean_name.eq_ignore_ascii_case(ASSET_NAME)
+        if clean_name.eq_ignore_ascii_case(asset_name)
             && hash.len() == 64
             && hash.bytes().all(|b| b.is_ascii_hexdigit())
         {
             return Ok(hash.to_ascii_lowercase());
         }
     }
-    Err(format!("No SHA-256 entry for {ASSET_NAME} found in SHA256SUMS.txt."))
+    Err(format!("No SHA-256 entry for {asset_name} found in SHA256SUMS.txt."))
 }
 
-fn verify_exe(data: &[u8], expected_size: u64, expected_sha256: &str) -> Result<String, String> {
+fn fetch_expected_sha256(rel: &ReleaseInfo) -> Result<String, String> {
+    fetch_expected_sha256_for(rel, ASSET_NAME)
+}
+
+fn verify_pe_x64(data: &[u8], expected_size: u64, expected_sha256: &str, want_dll: bool) -> Result<String, String> {
     if data.len() as u64 != expected_size {
         return Err(format!(
             "Downloaded size ({}) does not match release size ({}).",
@@ -334,13 +360,248 @@ fn verify_exe(data: &[u8], expected_size: u64, expected_sha256: &str) -> Result<
         && pe.is_some_and(|p| {
             data.get(p..p + 4) == Some(b"PE\0\0".as_slice())
                 && rd16(p + 4) == Some(0x8664)
-                && rd16(p + 22).is_some_and(|c| c & 0x2000 == 0)
+                && rd16(p + 22).is_some_and(|c| {
+                    if want_dll { c & 0x2000 != 0 } else { c & 0x2000 == 0 }
+                })
                 && rd16(p + 24) == Some(0x20b)
         });
     if !valid_pe {
-        return Err("Downloaded file is not a valid Windows x64 executable.".into());
+        let kind = if want_dll { "DLL" } else { "executable" };
+        return Err(format!("Downloaded file is not a valid Windows x64 {kind}."));
     }
     Ok(actual_sha)
+}
+
+fn verify_exe(data: &[u8], expected_size: u64, expected_sha256: &str) -> Result<String, String> {
+    verify_pe_x64(data, expected_size, expected_sha256, false)
+}
+
+/// Check whether the installed `freedom.asi` matches the latest GitHub Release `freedom.asi` SHA-256.
+pub fn check_asi_update(installed_sha256: &str, include_prerelease: bool) -> AsiUpdateStatus {
+    if installed_sha256.trim().is_empty() {
+        return AsiUpdateStatus {
+            state: "missing".into(),
+            latest_version: None,
+            tag: None,
+            prerelease: false,
+            sha256: None,
+            asset_size: None,
+            message: "freedom.asi is not installed yet.".into(),
+        };
+    }
+
+    let rel = match fetch_best_release_for(include_prerelease, ASI_ASSET_NAME) {
+        Err(e) => {
+            let msg = format_http_err(e, include_prerelease).message;
+            return AsiUpdateStatus {
+                state: "error".into(),
+                latest_version: None,
+                tag: None,
+                prerelease: false,
+                sha256: None,
+                asset_size: None,
+                message: msg,
+            };
+        }
+        Ok(None) => {
+            return AsiUpdateStatus {
+                state: "no_stable".into(),
+                latest_version: None,
+                tag: None,
+                prerelease: false,
+                sha256: None,
+                asset_size: None,
+                message: "Installed (no newer stable release published yet).".into(),
+            };
+        }
+        Ok(Some(r)) => r,
+    };
+
+    let release_sha = fetch_expected_sha256_for(&rel, ASI_ASSET_NAME).ok();
+    let ver = shown_version(&rel.tag);
+    if let Some(ref rsha) = release_sha {
+        if installed_sha256.trim().eq_ignore_ascii_case(rsha) {
+            return AsiUpdateStatus {
+                state: "up_to_date".into(),
+                latest_version: Some(ver.clone()),
+                tag: Some(rel.tag),
+                prerelease: rel.prerelease,
+                sha256: Some(rsha.clone()),
+                asset_size: Some(rel.asset_size),
+                message: format!("Up to date ({ver})"),
+            };
+        }
+        return AsiUpdateStatus {
+            state: "outdated".into(),
+            latest_version: Some(ver.clone()),
+            tag: Some(rel.tag),
+            prerelease: rel.prerelease,
+            sha256: Some(rsha.clone()),
+            asset_size: Some(rel.asset_size),
+            message: format!("Outdated - {ver} is available"),
+        };
+    }
+
+    AsiUpdateStatus {
+        state: "up_to_date".into(),
+        latest_version: Some(ver),
+        tag: Some(rel.tag),
+        prerelease: rel.prerelease,
+        sha256: None,
+        asset_size: Some(rel.asset_size),
+        message: "Installed (release digest unavailable)".into(),
+    }
+}
+
+/// Download, verify (size, SHA-256, x64 DLL header), and install `freedom.asi` to all target mods folders.
+pub fn install_asi_update(target_dirs: &[PathBuf], include_prerelease: bool) -> AsiUpdateStatus {
+    if target_dirs.is_empty() {
+        return AsiUpdateStatus {
+            state: "error".into(),
+            latest_version: None,
+            tag: None,
+            prerelease: false,
+            sha256: None,
+            asset_size: None,
+            message: "No target mods folder configured.".into(),
+        };
+    }
+    let rel = match fetch_best_release_for(include_prerelease, ASI_ASSET_NAME) {
+        Err(e) => {
+            return AsiUpdateStatus {
+                state: "error".into(),
+                latest_version: None,
+                tag: None,
+                prerelease: false,
+                sha256: None,
+                asset_size: None,
+                message: format_http_err(e, include_prerelease).message,
+            };
+        }
+        Ok(Some(r)) => r,
+        Ok(None) => {
+            return AsiUpdateStatus {
+                state: "no_stable".into(),
+                latest_version: None,
+                tag: None,
+                prerelease: false,
+                sha256: None,
+                asset_size: None,
+                message: "No stable freedom.asi release available yet.".into(),
+            };
+        }
+    };
+    if rel.asset_size as usize > MAX_ASI {
+        return AsiUpdateStatus {
+            state: "error".into(),
+            latest_version: None,
+            tag: Some(rel.tag),
+            prerelease: rel.prerelease,
+            sha256: None,
+            asset_size: Some(rel.asset_size),
+            message: "Release freedom.asi asset is unexpectedly large.".into(),
+        };
+    }
+    let expected_sha = match fetch_expected_sha256_for(&rel, ASI_ASSET_NAME) {
+        Ok(h) => h,
+        Err(msg) => {
+            return AsiUpdateStatus {
+                state: "error".into(),
+                latest_version: None,
+                tag: Some(rel.tag),
+                prerelease: rel.prerelease,
+                sha256: None,
+                asset_size: Some(rel.asset_size),
+                message: msg,
+            };
+        }
+    };
+    let data = match http_get(DL_HOST, &rel.asset_path, "application/octet-stream", MAX_ASI) {
+        Ok(d) => d,
+        Err(e) => {
+            return AsiUpdateStatus {
+                state: "error".into(),
+                latest_version: None,
+                tag: Some(rel.tag),
+                prerelease: rel.prerelease,
+                sha256: Some(expected_sha),
+                asset_size: Some(rel.asset_size),
+                message: format_http_err(e, include_prerelease).message,
+            };
+        }
+    };
+    let verified_sha = match verify_pe_x64(&data, rel.asset_size, &expected_sha, true) {
+        Ok(h) => h,
+        Err(msg) => {
+            return AsiUpdateStatus {
+                state: "error".into(),
+                latest_version: None,
+                tag: Some(rel.tag),
+                prerelease: rel.prerelease,
+                sha256: Some(expected_sha),
+                asset_size: Some(rel.asset_size),
+                message: msg,
+            };
+        }
+    };
+
+    let mut installed = 0usize;
+    let mut errors = Vec::new();
+    for dir in target_dirs {
+        if !dir.is_dir() {
+            if let Err(e) = std::fs::create_dir_all(dir) {
+                errors.push(e.to_string());
+                continue;
+            }
+        }
+        let dst = dir.join(ASI_ASSET_NAME);
+        let tmp = dir.join("freedom.asi.new");
+        let old = dir.join("freedom.asi.old");
+        if let Err(e) = std::fs::write(&tmp, &data) {
+            errors.push(e.to_string());
+            continue;
+        }
+        let _ = std::fs::remove_file(&old);
+        if dst.is_file() {
+            let _ = std::fs::rename(&dst, &old);
+        }
+        match std::fs::rename(&tmp, &dst) {
+            Ok(()) => {
+                let _ = std::fs::remove_file(&old);
+                installed += 1;
+            }
+            Err(e) => {
+                if old.is_file() {
+                    let _ = std::fs::rename(&old, &dst);
+                }
+                let _ = std::fs::remove_file(&tmp);
+                errors.push(e.to_string());
+            }
+        }
+    }
+
+    let ver = shown_version(&rel.tag);
+    if installed > 0 {
+        AsiUpdateStatus {
+            state: "updated".into(),
+            latest_version: Some(ver.clone()),
+            tag: Some(rel.tag),
+            prerelease: rel.prerelease,
+            sha256: Some(verified_sha),
+            asset_size: Some(rel.asset_size),
+            message: format!("Updated freedom.asi to {ver} (SHA-256 verified)."),
+        }
+    } else {
+        AsiUpdateStatus {
+            state: "error".into(),
+            latest_version: Some(ver),
+            tag: Some(rel.tag),
+            prerelease: rel.prerelease,
+            sha256: Some(verified_sha),
+            asset_size: Some(rel.asset_size),
+            message: format!("Install failed: {}", errors.join(" | ")),
+        }
+    }
 }
 
 pub fn install_update(include_prerelease: bool) -> UpdateStatus {
