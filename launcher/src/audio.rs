@@ -265,14 +265,16 @@ fn audio_loop(
     let mut last_error: Option<String> = None;
     let mut user_stopped = true;
 
-    let mut start_track = |idx: usize,
-                           sink: &mut Option<Sink>,
-                           current: &mut Option<usize>,
-                           status: &mut String,
-                           cover_data_url: &mut Option<String>,
-                           cover_file_path: &mut Option<String>,
-                           last_error: &mut Option<String>,
-                           user_stopped: &mut bool| {
+    let start_track = |idx: usize,
+                       tracks: &[TrackInfo],
+                       volume: f32,
+                       sink: &mut Option<Sink>,
+                       current: &mut Option<usize>,
+                       status: &mut String,
+                       cover_data_url: &mut Option<String>,
+                       cover_file_path: &mut Option<String>,
+                       last_error: &mut Option<String>,
+                       user_stopped: &mut bool| {
         if idx >= tracks.len() {
             return;
         }
@@ -331,6 +333,8 @@ fn audio_loop(
                 PlayerCmd::PlayIndex(idx) => {
                     start_track(
                         idx,
+                        &tracks,
+                        volume,
                         &mut sink,
                         &mut current,
                         &mut status,
@@ -349,6 +353,8 @@ fn audio_loop(
                         let idx = current.unwrap_or(0);
                         start_track(
                             idx,
+                            &tracks,
+                            volume,
                             &mut sink,
                             &mut current,
                             &mut status,
@@ -379,6 +385,8 @@ fn audio_loop(
                         let idx = current.unwrap_or(0);
                         start_track(
                             idx,
+                            &tracks,
+                            volume,
                             &mut sink,
                             &mut current,
                             &mut status,
@@ -398,6 +406,8 @@ fn audio_loop(
                         };
                         start_track(
                             next_idx,
+                            &tracks,
+                            volume,
                             &mut sink,
                             &mut current,
                             &mut status,
@@ -422,6 +432,8 @@ fn audio_loop(
                         };
                         start_track(
                             target,
+                            &tracks,
+                            volume,
                             &mut sink,
                             &mut current,
                             &mut status,
@@ -479,6 +491,8 @@ fn audio_loop(
                 if let Some(idx) = next {
                     start_track(
                         idx,
+                        &tracks,
+                        volume,
                         &mut sink,
                         &mut current,
                         &mut status,
