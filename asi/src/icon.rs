@@ -82,7 +82,7 @@ struct Art {
     at: Option<Instant>,
 }
 static ART: Mutex<Art> = Mutex::new(Art { want: None, shown: None, covers: Vec::new(), uses: 0, at: None });
-const MAX_COVERS: usize = 32; // 8 MB of pixels
+const MAX_COVERS: usize = 8; // 2 MB of pixels (lighter VRAM/RAM footprint on 6 GB GPUs)
 /// Covers go up at most this often.
 const ART_EVERY: Duration = Duration::from_millis(250);
 

@@ -27,13 +27,13 @@ use windows_sys::Win32::System::Threading::{CreateEventW, GetCurrentThreadId, Op
 
 const SR: u32 = 48000;
 const N: usize = 1024;           // FFT size (21 ms)
-const HOP: usize = 240;          // 5 ms
+const HOP: usize = 480;          // 10 ms (100 frames/s: half the FFT cost of 5 ms hops)
 const FPS: f64 = SR as f64 / HOP as f64;
 const KMAX: usize = 214;         // bins used: 1..KMAX (~10 kHz)
 const MID: (usize, usize) = (7, 64); // 330 Hz - 3 kHz (snare, clap): the band the beat phase is taken from
-const W: usize = 1600;           // envelope kept: 8 s
-const MIN_FRAMES: usize = 800;   // estimate once 4 s are in
-const EVERY: u64 = 50;           // estimate every 0.25 s
+const W: usize = 800;            // envelope kept: 8 s at 100 frames/s (4x less autocorrelation work)
+const MIN_FRAMES: usize = 400;   // estimate once 4 s are in
+const EVERY: u64 = 100;          // estimate every 1.0 s (avoids 11-40 ms packet stalls inside capture loop)
 const BPM_LO: f64 = 60.0;
 const BPM_HI: f64 = 190.0;
 const PRIOR_BPM: f64 = 130.0;
@@ -591,7 +591,10 @@ unsafe fn capture_with(pid: u32, proc_h: usize, ev: usize, dsp: &mut Dsp) -> Res
                 center_said = true;
                 log("beat: Melo's audio has nothing in front left/right but has a center channel (a mono device?): the center goes to both sides");
             }
-            dsp.push(&mono, qpc as f64 * 1e-7, flags & (AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY.0 as u32) != 0);
+            // Skip FFT/autocorrelation completely when our station is not feeding to avoid wasted CPU/stutter.
+            if crate::inject::feeding() {
+                dsp.push(&mono, qpc as f64 * 1e-7, flags & (AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY.0 as u32) != 0);
+            }
             timing.work = timing.work.max(t_packet.elapsed());
         }
         if let Some(l) = timing.line() { log(&l); }
@@ -931,7 +934,7 @@ struct Dsp {
 /// Onset envelope -> high-passed (minus a 0.2 s moving average), half-wave rectified, unit mean; None if all zero.
 fn prep(env: &std::collections::VecDeque<f32>) -> Option<Vec<f64>> {
     let m = env.len();
-    let h = 20usize;
+    let h = 10usize; // 0.1 s half-width at 100 frames/s (0.2 s moving average)
     let mut pre = vec![0f64; m + 1];
     for (i, v) in env.iter().enumerate() { pre[i + 1] = pre[i] + *v as f64; }
     let mut o: Vec<f64> = env.iter().enumerate().map(|(i, v)| {

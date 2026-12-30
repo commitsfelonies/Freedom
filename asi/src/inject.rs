@@ -57,9 +57,9 @@ pub(crate) const WP_HEADROOM: usize = 0xec;
 const HEADROOM_MAX: f32 = 24.0;          // dB; anything else read there = not a headroom, leave the block as it is
 
 const SR: f64 = 48000.0;
-const NFR: usize = 1 << 16;              // ring frames (1.37 s), stereo f32
-const PREROLL: u32 = 2880;               // start (again) once 60 ms are queued
-const HIGH: u32 = 14400;                 // more than 300 ms queued: drop back to PREROLL (only after a stall)
+const NFR: usize = 1 << 16;              // ring frames (1.37 s), stereo f32 (preallocated in RAM, zero VRAM)
+const PREROLL: u32 = 5760;               // start (again) once 120 ms are queued (absorbs 40-80 ms frame spikes)
+const HIGH: u32 = 21600;                 // more than 450 ms queued: drop back to PREROLL (only after a stall)
 pub const V_LOW: f32 = 0.0001;           // Melo's session volume while it plays through the game (-80 dB)
 const HOLD: Duration = Duration::from_millis(700); // after lowering a playing Melo: Windows ramps it, don't feed meanwhile
 const HOLD_PAUSED: Duration = Duration::from_millis(150); // lowered while paused: nothing to ramp
