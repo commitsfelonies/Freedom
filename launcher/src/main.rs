@@ -400,7 +400,9 @@ fn main() {
                                     let label = match mode.as_str() {
                                         "freedom" => "Your Own Songs (Built-in Player)",
                                         "melo" => "Melo Desktop",
-                                        "any" => "Any Active Player",
+                                        "spotify" => "Spotify Desktop",
+                                        "applemusic" | "apple" | "apple music" => "Apple Music",
+                                        "any" => "Background Player (Legacy)",
                                         other => other,
                                     };
                                     emit_js(&webview, "config", json!(g.toml));

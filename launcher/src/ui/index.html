@@ -566,7 +566,7 @@
         <div class="card hero">
           <div class="hero-copy">
             <h2>YOUR STATION.<br>YOUR SOUND.</h2>
-            <p>Control your custom in-game radio station in style — play your own local song folder with the built-in player, route <strong>Melo Desktop</strong>, or follow <em>any</em> Windows media app, complete with analog FM tune-in FX.</p>
+            <p>Control your custom in-game radio station in style — play your own local song folder with the built-in player, or route <strong>Melo Desktop</strong>, <strong>Spotify Desktop</strong>, or <strong>Apple Music</strong> in the background with analog FM tune-in FX.</p>
             <div class="hero-actions">
               <button class="btn btn-primary" onclick="sendIpc('install_local_asi')">&#10515; Install freedom.asi</button>
               <button class="btn btn-cyan" onclick="sendIpc('launch_melo')">&#9836; Open Melo</button>
@@ -601,7 +601,7 @@
         <div class="page-head" style="margin-top:8px;">
           <div><h1 style="font-size:19px;">Quick Source Switch</h1><p>Click a card to switch your in-game radio source instantly.</p></div>
         </div>
-        <div class="grid-3">
+        <div class="grid-4">
           <div class="mode-card" id="mode-freedom" onclick="selectMode('freedom','freedom-launcher.exe')">
             <div class="tag">Built-in Player</div>
             <h3>&#9835; Your Own Songs</h3>
@@ -610,12 +610,17 @@
           <div class="mode-card" id="mode-melo" onclick="selectMode('melo','')">
             <div class="tag">Recommended</div>
             <h3>&#9836; Melo Desktop</h3>
-            <p>Routes your Melo Desktop app cleanly through the game's speakers in shared audio mode.</p>
+            <p>Runs Melo Desktop in the background via Windows SMTC and WASAPI loopback in shared audio mode.</p>
           </div>
-          <div class="mode-card" id="mode-any" onclick="selectMode('any','')">
-            <div class="tag">Universal</div>
-            <h3>&#10023; Any Player</h3>
-            <p>Follows whichever Windows media session is active (VLC, foobar2000, browser, Apple Music).</p>
+          <div class="mode-card" id="mode-spotify" onclick="selectMode('spotify','')">
+            <div class="tag">Background App</div>
+            <h3>&#10023; Spotify Desktop</h3>
+            <p>Follows Spotify Desktop via standard Windows SMTC and WASAPI loopback — no API keys or scraping.</p>
+          </div>
+          <div class="mode-card" id="mode-applemusic" onclick="selectMode('applemusic','')">
+            <div class="tag">Background App</div>
+            <h3>&#9834; Apple Music</h3>
+            <p>Follows Apple Music Desktop via standard Windows SMTC and WASAPI loopback — same tune-in/pause behavior.</p>
           </div>
         </div>
       </section>
@@ -706,13 +711,15 @@
               <label for="cfgPlayer">Player Mode</label>
               <select class="input" id="cfgPlayer" onchange="onPlayerModeInput()">
                 <option value="freedom">freedom — Built-in "Your Own Songs" player</option>
-                <option value="melo">melo — Melo Desktop</option>
-                <option value="any">any — Active Windows SMTC session</option>
+                <option value="melo">melo — Melo Desktop (background via Windows SMTC)</option>
+                <option value="spotify">spotify — Spotify Desktop (background via Windows SMTC)</option>
+                <option value="applemusic">applemusic — Apple Music Desktop (background via Windows SMTC)</option>
               </select>
+              <div class="stat-sub" style="margin-top:6px;">All external players run in the background using standard Windows SMTC and WASAPI process loopback (no proprietary APIs, keys, or DRM bypasses).</div>
             </div>
             <div class="field">
               <label for="cfgPlayerExe">Executable Override (optional)</label>
-              <input class="input" id="cfgPlayerExe" placeholder="e.g. freedom-launcher.exe or vlc.exe">
+              <input class="input" id="cfgPlayerExe" placeholder="e.g. freedom-launcher.exe, Spotify.exe, or AppleMusic.exe">
             </div>
 
             <div class="toggle-row">
@@ -1020,7 +1027,7 @@ function onPlayerModeInput() {
   const mode = document.getElementById('cfgPlayer').value;
   const exe = document.getElementById('cfgPlayerExe');
   if (mode === 'freedom' && !exe.value) exe.value = 'freedom-launcher.exe';
-  if (mode === 'melo' && exe.value === 'freedom-launcher.exe') exe.value = '';
+  if (['melo','spotify','applemusic'].includes(mode) && exe.value === 'freedom-launcher.exe') exe.value = '';
 }
 
 function selectMode(mode, exe) {
@@ -1030,8 +1037,9 @@ function selectMode(mode, exe) {
 function applyConfigToUi(c) {
   if (!c) return;
   app.config = c;
+  const normPlayer = ['apple', 'apple music', 'apple-music', 'apple_music'].includes(c.player) ? 'applemusic' : c.player;
   document.getElementById('cfgStationName').value = c.station_name || 'Freedom';
-  document.getElementById('cfgPlayer').value = ['freedom','melo','any'].includes(c.player) ? c.player : 'any';
+  document.getElementById('cfgPlayer').value = ['freedom','melo','spotify','applemusic'].includes(normPlayer) ? normPlayer : 'melo';
   document.getElementById('cfgPlayerExe').value = c.player_exe || '';
   document.getElementById('cfgTuningStatic').checked = !!c.tuning_static;
   document.getElementById('cfgAlbumArt').checked = !!c.album_art;
@@ -1049,16 +1057,18 @@ function applyConfigToUi(c) {
   updateBrandPreview();
 
   // Mode cards & overview pill
-  ['freedom','melo','any'].forEach(m => document.getElementById('mode-' + m)?.classList.remove('selected'));
-  if (['freedom','melo','any'].includes(c.player)) {
-    document.getElementById('mode-' + c.player)?.classList.add('selected');
+  ['freedom','melo','spotify','applemusic'].forEach(m => document.getElementById('mode-' + m)?.classList.remove('selected'));
+  if (['freedom','melo','spotify','applemusic'].includes(normPlayer)) {
+    document.getElementById('mode-' + normPlayer)?.classList.add('selected');
   }
   const srcMap = {
     freedom: ['Own Songs', 'Built-in folder player'],
     melo: ['Melo Desktop', 'SMTC + WASAPI Loopback'],
-    any: ['Any Player', 'Active Windows SMTC app']
+    spotify: ['Spotify Desktop', 'SMTC + WASAPI Loopback'],
+    applemusic: ['Apple Music', 'SMTC + WASAPI Loopback'],
+    any: ['Background App', 'Legacy SMTC mode']
   };
-  const [title, sub] = srcMap[c.player] || [c.player || 'Custom', c.player_exe || 'Custom executable'];
+  const [title, sub] = srcMap[normPlayer] || [normPlayer || 'Custom', c.player_exe || 'Custom executable'];
   document.getElementById('statSource').textContent = title;
   document.getElementById('statSourceSub').textContent = sub;
 }

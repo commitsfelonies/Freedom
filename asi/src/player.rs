@@ -1,8 +1,14 @@
 //! Multi-player targeting for Freedom.
-//! Supports:
+//! Uses strictly standard Windows OS APIs (SMTC, WASAPI process loopback, and
+//! `ISimpleAudioVolume`) -- no proprietary APIs, keys, UI scraping, or DRM bypasses.
+//!
+//! Supported background desktop modes:
 //! - `player = "melo"` (default): matches Melo Desktop SMTC + `melo.exe` / `melo-desktop.exe`.
-//! - `player = "any"`: follows whichever Windows SMTC media session is active (YouTube Music,
-//!   Apple Music, VLC, foobar2000, Chrome/Edge, Spotify, etc.), deriving the target exe from its AUMID.
+//! - `player = "spotify"`: matches Spotify Desktop SMTC + `spotify.exe`.
+//! - `player = "applemusic"` (aliases: `"apple"`, `"apple music"`): matches Apple Music Desktop
+//!   SMTC + `applemusic.exe`.
+//! - `player = "any"` (legacy fallback): follows whichever Windows SMTC session is active,
+//!   deriving the target exe from its AUMID.
 //! - `player = "<name>"`: matches any SMTC session whose AUMID contains `<name>`, and executables
 //!   matching `player_exe` (if specified) or containing `<name>`.
 
@@ -33,7 +39,11 @@ fn state() -> &'static Mutex<State> {
 
 pub fn init(mode: &str, exe_override: &str) {
     let m = mode.trim().to_ascii_lowercase();
-    let mode = if m.is_empty() { "melo".to_string() } else { m };
+    let mode = match m.as_str() {
+        "" => "melo".to_string(),
+        "apple" | "apple music" | "apple-music" | "apple_music" => "applemusic".to_string(),
+        _ => m,
+    };
     let exe_overrides = exe_override
         .split([',', ';'])
         .map(|s| s.trim().to_ascii_lowercase())
@@ -64,10 +74,13 @@ pub fn set_active_aumid(aumid: &str) {
 pub fn matches_aumid(aumid: &str) -> bool {
     let low = aumid.to_ascii_lowercase();
     let Ok(g) = state().lock() else { return low.contains("melo"); };
-    if g.mode == "any" {
-        return !low.is_empty();
+    match g.mode.as_str() {
+        "any" => !low.is_empty(),
+        "applemusic" => low.contains("applemusic") || low.contains("appleinc.applemusic"),
+        "spotify" => low.contains("spotify"),
+        "melo" => low.contains("melo"),
+        custom => low.contains(custom),
     }
-    low.contains(&g.mode)
 }
 
 pub fn matches_exe(exe_name: &str) -> bool {
@@ -84,6 +97,8 @@ fn matches_exe_state(g: &State, low: &str) -> bool {
     }
     match g.mode.as_str() {
         "melo" => low == "melo.exe" || low == "melo-desktop.exe",
+        "spotify" => low == "spotify.exe",
+        "applemusic" => low == "applemusic.exe",
         "any" => match_from_aumid(&g.active_aumid, low),
         custom => {
             let stem = low.strip_suffix(".exe").unwrap_or(low);
@@ -152,6 +167,19 @@ mod tests {
         assert!(matches_exe_state(&s, "melo.exe"));
         assert!(matches_exe_state(&s, "melo-desktop.exe"));
         assert!(!matches_exe_state(&s, "spotify.exe"));
+    }
+
+    #[test]
+    fn spotify_and_apple_music_explicit_matching() {
+        let sp = State { mode: "spotify".into(), ..State::default() };
+        assert!(matches_exe_state(&sp, "spotify.exe"));
+        assert!(!matches_exe_state(&sp, "applemusic.exe"));
+        assert!(!matches_exe_state(&sp, "melo.exe"));
+
+        let am = State { mode: "applemusic".into(), ..State::default() };
+        assert!(matches_exe_state(&am, "applemusic.exe"));
+        assert!(!matches_exe_state(&am, "spotify.exe"));
+        assert!(!matches_exe_state(&am, "melo.exe"));
     }
 
     #[test]

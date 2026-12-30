@@ -466,7 +466,7 @@ pub fn save_toml(mods_dir: &str, c: &FreedomToml) -> Result<(), String> {
          # Station branding on the radio wheel\n\
          station_name = \"{clean_name}\"\n\
          \n\
-         # Target audio source: \"melo\" | \"any\" | \"freedom\" (built-in folder player) | custom name\n\
+         # Target audio source: \"melo\" | \"spotify\" | \"applemusic\" | \"freedom\" (built-in folder player) | custom name\n\
          player = \"{clean_player}\"\n\
          player_exe = \"{clean_exe}\"\n\
          \n\
