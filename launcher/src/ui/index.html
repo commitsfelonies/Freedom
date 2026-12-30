@@ -162,10 +162,62 @@
   .nav-btn.active { color: #fff; }
   .nav-ico { width: 18px; text-align: center; font-size: 15px; }
 
-  .sidebar-foot { margin-top: auto; padding: 12px; border-radius: 14px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+  .sidebar-foot { padding: 12px; border-radius: 14px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); font-size: 11.5px; color: var(--muted); line-height: 1.5; }
   .sidebar-foot strong { color: var(--cyan); display: block; margin-bottom: 2px; }
   .sidebar-foot a { color: var(--gold); text-decoration: none; cursor: pointer; }
   .sidebar-foot a:hover { text-decoration: underline; }
+  .author-block { margin-bottom: 8px; }
+  .author-block strong { color: var(--pink); }
+  .credits-divider { height: 1px; background: rgba(255,255,255,0.08); margin: 8px 0; }
+
+  .sidebar-bottom { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
+  .update-trigger {
+    width: 100%; height: 38px; border-radius: 12px; cursor: pointer;
+    border: 1px solid rgba(0,229,209,0.28);
+    background: linear-gradient(90deg, rgba(0,229,209,0.10), rgba(255,46,136,0.08));
+    color: var(--text); font-size: 12.5px; font-weight: 700;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 12px;
+    transition: all 0.2s var(--ease);
+  }
+  .update-trigger:hover {
+    border-color: rgba(0,229,209,0.58);
+    background: linear-gradient(90deg, rgba(0,229,209,0.18), rgba(255,46,136,0.14));
+    transform: translateY(-1px);
+  }
+  .update-trigger .u-left { display: flex; align-items: center; gap: 8px; }
+  .update-trigger .u-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+  .update-trigger .u-dot.avail { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+  .update-trigger .u-dot.err { background: var(--pink); box-shadow: 0 0 8px var(--pink); }
+
+  /* Update Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 9000;
+    background: rgba(6, 3, 14, 0.68); backdrop-filter: blur(8px);
+    display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; animation: fadeIn 0.2s var(--ease); }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .modal-card {
+    width: 100%; max-width: 480px; border-radius: 20px; padding: 24px;
+    background: linear-gradient(160deg, rgba(28, 12, 50, 0.96), rgba(14, 6, 28, 0.96));
+    border: 1px solid rgba(0,229,209,0.34);
+    box-shadow: 0 24px 64px rgba(0,0,0,0.6), 0 0 40px rgba(255,46,136,0.18);
+  }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .modal-head h2 { font-size: 19px; font-weight: 800; }
+  .update-status-box {
+    border-radius: 12px; padding: 14px; margin: 14px 0;
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.09);
+    font-size: 13px; line-height: 1.5; color: #e8dcf8;
+  }
+  .update-notes {
+    margin-top: 10px; padding: 10px; border-radius: 10px;
+    background: rgba(5,2,12,0.7); border: 1px solid rgba(255,255,255,0.06);
+    font-size: 11.5px; color: var(--muted); white-space: pre-wrap; max-height: 130px; overflow-y: auto;
+    user-select: text;
+  }
+  .update-meta { margin-top: 8px; font-size: 11px; color: var(--muted); font-family: Consolas, monospace; word-break: break-all; }
+  .modal-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-top: 16px; }
 
   /* Content Area */
   .main { flex: 1; overflow-y: auto; padding: 26px 30px 30px; position: relative; transition: padding-bottom 0.28s var(--ease); }
@@ -488,10 +540,22 @@
         <button class="nav-btn" data-tab="setup"><span class="nav-ico">&#9638;</span>Setup &amp; Logs</button>
       </div>
 
-      <div class="sidebar-foot">
-        <strong>Credits</strong>
-        Melo by <a onclick="openUrl('https://github.com/aarush-io/melo-desktop')">aarush-io</a> (GPL-3.0)<br>
-        Base mod by c4k3ss (MIT)
+      <div class="sidebar-bottom">
+        <button class="update-trigger" id="btnCheckUpdates" onclick="openUpdateModal()">
+          <span class="u-left"><span>&#8635;</span><span>Check Updates</span></span>
+          <span class="u-dot" id="updateDot"></span>
+        </button>
+
+        <div class="sidebar-foot">
+          <div class="author-block">
+            <strong>Author</strong>
+            <a onclick="openUrl('https://github.com/commitsfelonies')">commitsfelonies</a>
+          </div>
+          <div class="credits-divider"></div>
+          <strong>Credits</strong>
+          Melo by <a onclick="openUrl('https://github.com/aarush-io/melo-desktop')">Aarush</a> (GPL-3.0)<br>
+          Base mod by c4k3ss (MIT)
+        </div>
       </div>
     </aside>
 
@@ -795,6 +859,41 @@
   <div class="pb-vol">
     <span>&#128266;</span>
     <input type="range" id="pbVol" min="0" max="100" value="85" oninput="sendIpc('player_volume', { volume: this.value / 100 })">
+  </div>
+</div>
+
+<!-- Check Updates Modal -->
+<div class="modal-backdrop" id="updateModal" onclick="if(event.target===this) closeUpdateModal()">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <h2>Launcher Updates</h2>
+        <div class="stat-sub" id="updCurrentLabel">Current version: v0.1.0</div>
+      </div>
+      <button class="tb-btn" onclick="closeUpdateModal()" title="Close">&#10005;</button>
+    </div>
+
+    <div class="toggle-row" style="padding:8px 0 12px;">
+      <div>
+        <div class="t-title">Include pre-releases</div>
+        <div class="t-desc">Check unstable and RC builds on GitHub Releases.</div>
+      </div>
+      <label class="switch"><input type="checkbox" id="chkPrerelease" onchange="triggerUpdateCheck()"><span></span></label>
+    </div>
+
+    <div class="update-status-box">
+      <div id="updMessage">Click Check Again to query GitHub Releases for updates.</div>
+      <div class="update-meta" id="updMeta" style="display:none;"></div>
+      <div class="update-notes" id="updNotes" style="display:none;"></div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-sm" id="btnUpdOpenGh" onclick="openUpdateReleaseUrl()">View Releases</button>
+      <button class="btn btn-sm" id="btnUpdCheck" onclick="triggerUpdateCheck()">&#8635; Check Again</button>
+      <button class="btn btn-sm btn-primary" id="btnUpdInstall" onclick="triggerUpdateInstall()" style="display:none;">&#10515; Download &amp; Install</button>
+      <button class="btn btn-sm btn-cyan" id="btnUpdRestart" onclick="sendIpc('restart_launcher')" style="display:none;">&#8635; Restart Now</button>
+      <button class="btn btn-sm" onclick="closeUpdateModal()">Close</button>
+    </div>
   </div>
 </div>
 
@@ -1133,6 +1232,73 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
 }
 
+let updateReleaseUrl = 'https://github.com/commitsfelonies/Freedom/releases';
+function openUpdateModal() {
+  const modal = document.getElementById('updateModal');
+  if (!modal) return;
+  modal.classList.add('open');
+  document.getElementById('updCurrentLabel').textContent = 'Current version: ' + (document.getElementById('verBadge').textContent || 'v0.1.0');
+  if (!app.updateState || app.updateState === 'idle') {
+    triggerUpdateCheck();
+  }
+}
+function closeUpdateModal() {
+  document.getElementById('updateModal')?.classList.remove('open');
+}
+function triggerUpdateCheck() {
+  const pre = !!document.getElementById('chkPrerelease')?.checked;
+  sendIpc('check_updates', { include_prerelease: pre });
+}
+function triggerUpdateInstall() {
+  const pre = !!document.getElementById('chkPrerelease')?.checked;
+  sendIpc('install_update', { include_prerelease: pre });
+}
+function openUpdateReleaseUrl() {
+  openUrl(updateReleaseUrl || 'https://github.com/commitsfelonies/Freedom/releases');
+}
+function applyUpdateStatus(u) {
+  if (!u) return;
+  app.updateState = u.state || 'idle';
+  const dot = document.getElementById('updateDot');
+  const msg = document.getElementById('updMessage');
+  const meta = document.getElementById('updMeta');
+  const notes = document.getElementById('updNotes');
+  const btnInstall = document.getElementById('btnUpdInstall');
+  const btnRestart = document.getElementById('btnUpdRestart');
+  const btnCheck = document.getElementById('btnUpdCheck');
+  const curLabel = document.getElementById('updCurrentLabel');
+
+  if (curLabel && u.current_version) {
+    curLabel.textContent = 'Current version: v' + u.current_version;
+  }
+  if (dot) {
+    dot.className = 'u-dot' + (u.state === 'available' ? ' avail' : (u.state === 'error' ? ' err' : ''));
+  }
+  if (msg) msg.textContent = u.message || '';
+  if (u.html_url) updateReleaseUrl = u.html_url;
+
+  const metaParts = [];
+  if (u.latest_version) metaParts.push('Latest: ' + u.latest_version + (u.prerelease ? ' (pre-release)' : ''));
+  if (u.asset_size) metaParts.push('Size: ' + (u.asset_size / 1024 / 1024).toFixed(2) + ' MB');
+  if (u.sha256) metaParts.push('SHA-256: ' + u.sha256.slice(0, 20) + '...');
+  if (meta) {
+    meta.style.display = metaParts.length ? 'block' : 'none';
+    meta.textContent = metaParts.join(' | ');
+  }
+  if (notes) {
+    notes.style.display = u.notes ? 'block' : 'none';
+    notes.textContent = u.notes || '';
+  }
+
+  const busy = u.state === 'checking' || u.state === 'downloading';
+  if (btnCheck) btnCheck.disabled = busy;
+  if (btnInstall) btnInstall.style.display = u.state === 'available' ? 'inline-flex' : 'none';
+  if (btnRestart) btnRestart.style.display = u.state === 'installed' ? 'inline-flex' : 'none';
+
+  if (u.state === 'available') showToast('Update available: ' + (u.latest_version || 'new version'));
+  if (u.state === 'installed') showToast('Update installed (SHA-256 verified). Restart to apply.');
+}
+
 window.__freedomEvent = (type, payload) => {
   try {
     if (type === 'init') {
@@ -1171,6 +1337,8 @@ window.__freedomEvent = (type, payload) => {
       applyPlayer(payload);
     } else if (type === 'log') {
       document.getElementById('logBox').textContent = payload || '';
+    } else if (type === 'update') {
+      applyUpdateStatus(payload);
     } else if (type === 'toast') {
       showToast(payload.msg, payload.kind);
     }

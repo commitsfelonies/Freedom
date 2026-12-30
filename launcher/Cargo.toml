@@ -19,6 +19,9 @@ sha2 = "0.10"
 base64 = "0.22"
 png = "0.17"
 
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Networking_WinHttp"] }
+
 [build-dependencies]
 winresource = "0.1"
 

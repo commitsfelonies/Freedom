@@ -3,6 +3,7 @@
 mod audio;
 mod config;
 mod smtc;
+mod update;
 
 use std::process::Command;
 use std::sync::{Arc, Mutex};
@@ -29,6 +30,7 @@ const INDEX_HTML: &str = include_str!("ui/index.html");
 
 enum UserEvent {
     Ipc(String),
+    Event { name: String, payload: Value },
     Tick,
 }
 
@@ -65,6 +67,9 @@ enum IpcCmd {
     PlayerShuffle { on: bool },
     PlayerRepeat { mode: u8 },
     InstallLocalAsi,
+    CheckUpdates { include_prerelease: bool },
+    InstallUpdate { include_prerelease: bool },
+    RestartLauncher,
     OpenUrl { url: String },
 }
 
@@ -190,6 +195,7 @@ fn install_local_asi(mods_dir: &str) -> Result<String, String> {
 }
 
 fn main() {
+    update::cleanup_old_files();
     let state = config::load_state();
     let toml = if !state.mods_dir.is_empty() {
         config::load_toml(&state.mods_dir)
@@ -257,6 +263,9 @@ fn main() {
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
         match event {
+            Event::UserEvent(UserEvent::Event { name, payload }) => {
+                emit_js(&webview, &name, payload);
+            }
             Event::UserEvent(UserEvent::Tick) => {
                 if !init_sent {
                     if let Ok(g) = ctx.lock() {
@@ -492,6 +501,53 @@ fn main() {
                             g.state.repeat = mode;
                             let _ = config::save_state(&g.state);
                         }
+                    }
+                    IpcCmd::CheckUpdates { include_prerelease } => {
+                        emit_js(
+                            &webview,
+                            "update",
+                            json!({
+                                "state": "checking",
+                                "current_version": update::VERSION,
+                                "include_prerelease": include_prerelease,
+                                "message": "Checking GitHub Releases..."
+                            }),
+                        );
+                        let p = proxy.clone();
+                        std::thread::spawn(move || {
+                            let res = update::check_updates(include_prerelease);
+                            let _ = p.send_event(UserEvent::Event {
+                                name: "update".into(),
+                                payload: json!(res),
+                            });
+                        });
+                    }
+                    IpcCmd::InstallUpdate { include_prerelease } => {
+                        emit_js(
+                            &webview,
+                            "update",
+                            json!({
+                                "state": "downloading",
+                                "current_version": update::VERSION,
+                                "include_prerelease": include_prerelease,
+                                "message": "Downloading and verifying SHA-256..."
+                            }),
+                        );
+                        let p = proxy.clone();
+                        std::thread::spawn(move || {
+                            let res = update::install_update(include_prerelease);
+                            let _ = p.send_event(UserEvent::Event {
+                                name: "update".into(),
+                                payload: json!(res),
+                            });
+                        });
+                    }
+                    IpcCmd::RestartLauncher => {
+                        if let Ok(exe) = std::env::current_exe() {
+                            let _ = Command::new(exe).spawn();
+                        }
+                        player.send(PlayerCmd::Stop);
+                        *control_flow = ControlFlow::Exit;
                     }
                     IpcCmd::OpenUrl { url } => {
                         if url.starts_with("https://") {
