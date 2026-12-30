@@ -654,16 +654,13 @@
             <div class="toggle-row">
               <div>
                 <div class="t-title">Analog FM Tune-In FX</div>
-                <div class="t-desc">Synthesizes a dial click + soft static swoosh when tuning in.</div>
+                <div class="t-desc">Synthesizes a dial click + soft static swoosh at a balanced level when tuning in.</div>
               </div>
               <label class="switch"><input type="checkbox" id="cfgTuningStatic"><span></span></label>
             </div>
-
-            <div class="slider-row">
-              <div class="slider-head"><span>Static Volume</span><span id="lblStaticDb">-18.0 dB</span></div>
-              <input type="range" id="cfgTuningStaticDb" min="-40" max="-3" step="0.5" oninput="updateSliders()">
+            <div style="margin-top:10px;">
+              <button class="btn btn-cyan btn-sm" onclick="previewFmFx()">&#128266; Preview FM FX</button>
             </div>
-            <button class="btn btn-cyan btn-sm" onclick="previewFmFx()">&#128266; Preview FM FX</button>
           </div>
 
           <div class="card">
@@ -910,7 +907,6 @@ function syncCheckbox(a, b) {
 }
 
 function updateSliders() {
-  document.getElementById('lblStaticDb').textContent = `${parseFloat(document.getElementById('cfgTuningStaticDb').value).toFixed(1)} dB`;
   document.getElementById('lblVolDb').textContent = `${parseFloat(document.getElementById('cfgVolDb').value).toFixed(1)} dB`;
   document.getElementById('lblLufs').textContent = `${parseFloat(document.getElementById('cfgLufs').value).toFixed(1)} LUFS`;
 }
@@ -939,7 +935,6 @@ function applyConfigToUi(c) {
   document.getElementById('cfgPlayer').value = ['freedom','melo','any'].includes(c.player) ? c.player : 'any';
   document.getElementById('cfgPlayerExe').value = c.player_exe || '';
   document.getElementById('cfgTuningStatic').checked = !!c.tuning_static;
-  document.getElementById('cfgTuningStaticDb').value = c.tuning_static_db ?? -18;
   document.getElementById('cfgAlbumArt').checked = !!c.album_art;
   document.getElementById('cfgAlbumArtBrand').checked = !!c.album_art;
   document.getElementById('cfgPauseOnStart').checked = !!c.pause_on_start;
@@ -975,7 +970,7 @@ function saveConfig() {
     player: document.getElementById('cfgPlayer').value,
     player_exe: document.getElementById('cfgPlayerExe').value.trim(),
     tuning_static: document.getElementById('cfgTuningStatic').checked,
-    tuning_static_db: parseFloat(document.getElementById('cfgTuningStaticDb').value),
+    tuning_static_db: app.config.tuning_static_db ?? -18.0,
     album_art: document.getElementById('cfgAlbumArt').checked,
     pause_on_start: document.getElementById('cfgPauseOnStart').checked,
     continuous_playback: document.getElementById('cfgContinuous').checked,
@@ -1108,7 +1103,7 @@ function previewFmFx() {
   const len = Math.floor(sr * 0.22);
   const buf = ctx.createBuffer(1, len, sr);
   const ch = buf.getChannelData(0);
-  const db = parseFloat(document.getElementById('cfgTuningStaticDb').value || -18);
+  const db = -18.0;
   const gain = Math.pow(10, db / 20);
   let lp = 0, hp = 0;
   for (let i = 0; i < len; i++) {
@@ -1131,7 +1126,7 @@ function previewFmFx() {
   src.buffer = buf;
   src.connect(ctx.destination);
   src.start();
-  showToast(`Playing FM FX preview (${db.toFixed(1)} dB)`);
+  showToast('Playing FM FX preview');
 }
 
 function escapeHtml(s) {
