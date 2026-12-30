@@ -102,6 +102,34 @@ input[type=range]{width:100%;accent-color:var(--pink);cursor:pointer}
 @media(max-width:980px){.presets{grid-template-columns:1fr 1fr}.pb-vol{display:none}.pb-info{width:180px}}
 body.paused *{animation-play-state:paused!important}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* floating rail + glass deck */
+body{background:linear-gradient(transparent 56%,#ff4f8b55 56.2%,#ffb45422 56.5%,transparent 70%),radial-gradient(ellipse at 28% 56%,#5a2468,#17102a 55%,#0d0819)}
+.titlebar,.sidebar{background:none}
+.sidebar{width:92px;align-items:center;justify-content:center;padding:12px;overflow:visible}
+.brand-lockup{display:none}
+.nav-wrap{width:58px;padding:8px;border-radius:30px;background:#ffffff0d;border:1px solid #ffffff2e}
+.nav-pill{top:8px;left:8px;right:8px;border-radius:21px;background:#f5f0e8;box-shadow:0 0 20px #ffb45466}
+.nav-btn{padding:0;display:grid;place-items:center}
+.nav-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
+.nav-btn.active,.nav-btn.active:hover{color:#17102a}
+.sidebar-bottom{margin-top:14px;padding:0}
+.update-trigger{width:44px;height:44px;border-radius:50%;justify-content:center;padding:0;gap:3px}
+.update-trigger .u-left span+span{display:none}
+.player-bar{left:92px}
+.card,.deck{background:#ffffff0d;border:1px solid #ffffff24}
+#page-home.active{display:grid;min-height:100%;align-items:center}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:28px;align-items:center}
+.emblem img{display:block;width:min(100%,460px);margin:auto;filter:drop-shadow(0 0 50px #ff4f8b80)}
+.deck{display:flex;flex-direction:column;gap:14px;padding:30px;border-radius:30px;box-shadow:inset 0 1px 8px #ffffff1f,0 24px 60px #0007}
+.station-name{font-size:46px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid #ffffff30;padding-bottom:14px}
+.deck .hero{margin:0;padding:0;border:0;gap:8px}.deck .hero h2{font-size:16px}
+.seg{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;padding:5px;border-radius:14px;background:#0006}
+.seg .mode-card{padding:11px 4px;text-align:center;border-radius:10px;background:none;box-shadow:none;font-weight:600;font-size:13px}
+.seg .mode-card.selected{background:#f5f0e8;color:#17102a}
+.big{margin-top:12px;height:68px;border:0;border-radius:34px;background:linear-gradient(#fff,#f3dfe4);color:#17102a;font:700 22px var(--display);cursor:pointer;box-shadow:0 6px 34px #ff4f8b55}
+.big:hover{filter:brightness(1.06);box-shadow:0 6px 44px #ff4f8b99}
+@media(max-width:900px){.stage{grid-template-columns:1fr}.emblem{display:none}}
 </style>
 </head>
 <body>
@@ -143,11 +171,11 @@ body.paused *{animation-play-state:paused!important}
 
       <div class="nav-wrap" id="navWrap">
         <div class="nav-pill" id="navPill"></div>
-        <button class="nav-btn active" data-tab="home"><span class="nav-ico">&#10022;</span>Overview</button>
-        <button class="nav-btn" data-tab="songs"><span class="nav-ico">&#9835;</span>Your Own Songs</button>
-        <button class="nav-btn" data-tab="brand"><span class="nav-ico">&#9733;</span>Station Brand</button>
-        <button class="nav-btn" data-tab="audio"><span class="nav-ico">&#9881;</span>Audio &amp; Mod</button>
-        <button class="nav-btn" data-tab="setup"><span class="nav-ico">&#9638;</span>Setup &amp; Logs</button>
+        <button class="nav-btn active" data-tab="home" title="Overview" aria-label="Overview"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg></button>
+        <button class="nav-btn" data-tab="songs" title="Your Own Songs" aria-label="Your Own Songs"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button>
+        <button class="nav-btn" data-tab="brand" title="Station Brand" aria-label="Station Brand"><svg viewBox="0 0 24 24"><path d="M12 3l3 6 6 1-4.5 4 1 6-5.500-3-5.500 3 1-6L3 10l6-1z"/></svg></button>
+        <button class="nav-btn" data-tab="audio" title="Audio &amp; Mod" aria-label="Audio &amp; Mod"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16M9 4v4M15 10v4M7 16v4"/></svg></button>
+        <button class="nav-btn" data-tab="setup" title="Setup &amp; Logs" aria-label="Setup &amp; Logs"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM7 9l3 3-3 3M13 15h4"/></svg></button>
       </div>
 
       <div class="sidebar-bottom">
@@ -156,48 +184,28 @@ body.paused *{animation-play-state:paused!important}
           <span class="u-dot" id="updateDot"></span>
         </button>
 
-        <div class="sidebar-foot">
-          <div class="author-block">
-            <strong>Author</strong>
-            <a onclick="openUrl('https://github.com/commitsfelonies')">commitsfelonies</a>
-          </div>
-          <div class="credits-divider"></div>
-          <strong>Credits</strong>
-          Melo by <a onclick="openUrl('https://github.com/aarush-io/melo-desktop')">Aarush</a> (GPL-3.0)<br>
-          Base mod by c4k3ss (MIT)
+        
         </div>
-      </div>
     </aside>
 
     <!-- Main Pages -->
     <main class="main" id="mainScroll">
       <!-- OVERVIEW -->
       <section class="page active" id="page-home">
-        <div class="card hero" id="installHero" style="display:none;">
-          <div class="hero-copy">
-            <h2 id="heroHeading">Your station. Your sound.</h2>
-            <p id="heroCopy"></p>
-            <div class="hero-actions">
-              <button class="btn btn-primary" id="btnHeroInstall" onclick="onHeroInstallClick()">Install freedom.asi</button>
-              <button class="btn" onclick="sendIpc('launch_melo')">Open Melo</button>
+        <div class="stage">
+          <div class="emblem"><img id="heroLogo" src="__FREEDOM_LOGO__" alt="Freedom eagle"></div>
+          <div class="deck">
+            <div><div class="stat-val" id="statAsi">Checking...</div><div class="stat-sub" id="statAsiSub"></div></div>
+            <div class="stat-val station-name" id="statName">Freedom</div>
+            <div class="hero" id="installHero" style="display:none;flex-direction:column">
+              <h2 id="heroHeading"></h2><p id="heroCopy" hidden></p>
+              <button class="btn" id="btnHeroInstall" onclick="onHeroInstallClick()">Install freedom.asi</button>
             </div>
+            <div class="seg"><button class="mode-card" id="mode-freedom" onclick="selectMode('freedom','freedom-launcher.exe')">Your songs</button><button class="mode-card" id="mode-melo" onclick="selectMode('melo','')">Melo</button><button class="mode-card" id="mode-spotify" onclick="selectMode('spotify','')">Spotify</button><button class="mode-card" id="mode-applemusic" onclick="selectMode('applemusic','')">Apple</button></div>
+            <div class="stat-sub">Playing from <span id="statSource">Melo</span>. <span id="statSourceSub"></span></div>
+            <div class="stat-sub"><span id="statSongs">0 tracks</span> in your library. <span id="statSongsSub"></span></div>
+            <button class="big" id="btnBig" onclick="sendIpc(app.config.player==='freedom'?'player_toggle':'launch_melo')">Open Melo</button>
           </div>
-          <div class="hero-eagle"><img id="heroLogo" src="__FREEDOM_LOGO__" alt=""></div>
-        </div>
-        <div class="station">
-          <div class="stat-val" id="statName">Freedom</div>
-          <div class="now"><span>Playing from <b id="statSource">Melo</b></span><span id="statSourceSub"></span></div>
-          <div class="dial" aria-hidden="true"></div>
-        </div>
-        <div class="presets">
-          <button class="mode-card" id="mode-freedom" onclick="selectMode('freedom','freedom-launcher.exe')"><h3>Your songs</h3><span>Built-in player</span></button>
-          <button class="mode-card" id="mode-melo" onclick="selectMode('melo','')"><h3>Melo</h3><span>Recommended</span></button>
-          <button class="mode-card" id="mode-spotify" onclick="selectMode('spotify','')"><h3>Spotify</h3><span>Desktop app</span></button>
-          <button class="mode-card" id="mode-applemusic" onclick="selectMode('applemusic','')"><h3>Apple Music</h3><span>Desktop app</span></button>
-        </div>
-        <div class="readout">
-          <div><div class="stat-label">Plugin</div><div class="stat-val" id="statAsi">Checking...</div><div class="stat-sub" id="statAsiSub"></div></div>
-          <div><div class="stat-label">Your library</div><div class="stat-val" id="statSongs">0 tracks</div><div class="stat-sub" id="statSongsSub">No folder linked</div></div>
         </div>
       </section>
 
@@ -411,6 +419,15 @@ body.paused *{animation-play-state:paused!important}
           </div>
           <div class="log-box" id="logBox">Loading...</div>
         </div>
+      <div class="card" style="margin-top:16px"><div class="sidebar-foot">
+          <div class="author-block">
+            <strong>Author</strong>
+            <a onclick="openUrl('https://github.com/commitsfelonies')">commitsfelonies</a>
+          </div>
+          <div class="credits-divider"></div>
+          <strong>Credits</strong>
+          Melo by <a onclick="openUrl('https://github.com/aarush-io/melo-desktop')">Aarush</a> (GPL-3.0)<br>
+          Base mod by c4k3ss (MIT)</div></div>
       </section>
     </main>
   </div>
@@ -1022,6 +1039,11 @@ function requestInit() {
 window.addEventListener('DOMContentLoaded', requestInit);
 window.addEventListener('load', requestInit);
 requestInit();
+</script>
+<script>
+const baseApply=applyConfigToUi;
+applyConfigToUi=c=>{baseApply(c);if(!c)return;const b=document.getElementById('btnBig');
+b.hidden=!['freedom','melo'].includes(c.player);b.textContent=c.player==='freedom'?'Play / pause':'Open Melo';};
 </script>
 </body>
 </html>
