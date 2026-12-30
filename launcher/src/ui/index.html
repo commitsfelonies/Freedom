@@ -456,9 +456,9 @@
       <span class="tb-badge" id="verBadge">v0.1.0</span>
     </div>
     <div class="tb-controls">
-      <button class="tb-btn" onclick="ipc('win_minimize')" title="Minimize">&#8211;</button>
-      <button class="tb-btn" onclick="ipc('win_maximize')" title="Maximize">&#9633;</button>
-      <button class="tb-btn close" onclick="ipc('win_close')" title="Close">&#10005;</button>
+      <button class="tb-btn" onclick="sendIpc('win_minimize')" title="Minimize">&#8211;</button>
+      <button class="tb-btn" onclick="sendIpc('win_maximize')" title="Maximize">&#9633;</button>
+      <button class="tb-btn close" onclick="sendIpc('win_close')" title="Close">&#10005;</button>
     </div>
   </div>
 
@@ -498,9 +498,9 @@
             <h2>YOUR STATION.<br>YOUR SOUND.</h2>
             <p>Control your custom in-game radio station in style — play your own local song folder with the built-in player, route <strong>Melo Desktop</strong>, or follow <em>any</em> Windows media app, complete with analog FM tune-in FX.</p>
             <div class="hero-actions">
-              <button class="btn btn-primary" onclick="ipc('launch_emulator')">&#9654; Launch Emulator</button>
-              <button class="btn btn-cyan" onclick="ipc('install_local_asi')">&#10515; Install freedom.asi</button>
-              <button class="btn" onclick="ipc('launch_melo')">&#9836; Open Melo</button>
+              <button class="btn btn-primary" onclick="sendIpc('launch_emulator')">&#9654; Launch Emulator</button>
+              <button class="btn btn-cyan" onclick="sendIpc('install_local_asi')">&#10515; Install freedom.asi</button>
+              <button class="btn" onclick="sendIpc('launch_melo')">&#9836; Open Melo</button>
             </div>
           </div>
           <div class="hero-eagle"><img id="heroLogo" src="__FREEDOM_LOGO__" alt="Freedom Emblem"></div>
@@ -560,7 +560,7 @@
           </div>
           <div style="display:flex;gap:8px;">
             <button class="btn btn-primary" onclick="selectMode('freedom','freedom-launcher.exe')">&#9733; Use for In-Game Radio</button>
-            <button class="btn" onclick="ipc('pick_music_dir')">&#128193; Link Folder</button>
+            <button class="btn" onclick="sendIpc('pick_music_dir')">&#128193; Link Folder</button>
           </div>
         </div>
 
@@ -571,8 +571,8 @@
               <div id="musicDirLabel" style="font-size:13px;color:#e2d5f4;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">None selected yet</div>
             </div>
             <div style="display:flex;gap:8px;">
-              <button class="btn btn-sm" onclick="ipc('rescan_music')">&#8635; Rescan</button>
-              <button class="btn btn-sm" onclick="ipc('open_music_dir')">Open</button>
+              <button class="btn btn-sm" onclick="sendIpc('rescan_music')">&#8635; Rescan</button>
+              <button class="btn btn-sm" onclick="sendIpc('open_music_dir')">Open</button>
             </div>
           </div>
           <div class="field" style="margin:14px 0 0;">
@@ -607,8 +607,8 @@
             <div class="field">
               <label>Station Icon (PNG / JPG / BMP)</label>
               <div style="display:flex;gap:10px;flex-wrap:wrap;">
-                <button class="btn btn-cyan" onclick="ipc('pick_icon_image')">&#128444; Choose Image</button>
-                <button class="btn" onclick="ipc('reset_icon_image')">&#8634; Reset to Eagle</button>
+                <button class="btn btn-cyan" onclick="sendIpc('pick_icon_image')">&#128444; Choose Image</button>
+                <button class="btn" onclick="sendIpc('reset_icon_image')">&#8634; Reset to Eagle</button>
               </div>
               <div id="customIconNote" class="stat-sub" style="margin-top:8px;">Using default Freedom eagle emblem</div>
             </div>
@@ -732,9 +732,9 @@
             <div class="stat-label">Mods Folder</div>
             <div id="modsDirLabel" style="font-size:13px;margin:8px 0 12px;word-break:break-all;color:#e2d5f4;">Not set</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn btn-sm btn-cyan" onclick="ipc('pick_mods_dir')">&#128193; Change Folder</button>
-              <button class="btn btn-sm" onclick="ipc('open_mods_dir')">Open Folder</button>
-              <button class="btn btn-sm btn-primary" onclick="ipc('install_local_asi')">&#10515; Install freedom.asi</button>
+              <button class="btn btn-sm btn-cyan" onclick="sendIpc('pick_mods_dir')">&#128193; Change Folder</button>
+              <button class="btn btn-sm" onclick="sendIpc('open_mods_dir')">Open Folder</button>
+              <button class="btn btn-sm btn-primary" onclick="sendIpc('install_local_asi')">&#10515; Install freedom.asi</button>
             </div>
             <div id="asiShaLabel" class="stat-sub" style="margin-top:10px;font-family:Consolas,monospace;">—</div>
           </div>
@@ -743,8 +743,8 @@
             <div class="stat-label">Emulator / Launcher Executable</div>
             <div id="emuExeLabel" style="font-size:13px;margin:8px 0 12px;word-break:break-all;color:#e2d5f4;">Not set</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn btn-sm btn-cyan" onclick="ipc('pick_emulator_exe')">&#128193; Browse .exe</button>
-              <button class="btn btn-sm btn-primary" onclick="ipc('launch_emulator')">&#9654; Launch Now</button>
+              <button class="btn btn-sm btn-cyan" onclick="sendIpc('pick_emulator_exe')">&#128193; Browse .exe</button>
+              <button class="btn btn-sm btn-primary" onclick="sendIpc('launch_emulator')">&#9654; Launch Now</button>
             </div>
             <div class="stat-sub" style="margin-top:10px;">Freedom never modifies or redistributes emulator/game files.</div>
           </div>
@@ -754,9 +754,9 @@
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
             <div class="stat-label">freedom.log (Last 220 lines)</div>
             <div style="display:flex;gap:8px;">
-              <button class="btn btn-sm" onclick="ipc('refresh_log')">&#8635; Refresh</button>
+              <button class="btn btn-sm" onclick="sendIpc('refresh_log')">&#8635; Refresh</button>
               <button class="btn btn-sm" onclick="copyLog()">Copy</button>
-              <button class="btn btn-sm" onclick="ipc('clear_log')">Clear</button>
+              <button class="btn btn-sm" onclick="sendIpc('clear_log')">Clear</button>
             </div>
           </div>
           <div class="log-box" id="logBox">Loading...</div>
@@ -780,9 +780,9 @@
   <div class="pb-center">
     <div class="pb-controls">
       <button class="ico-btn" id="btnShuffle" onclick="toggleShuffle()" title="Shuffle">&#8646;</button>
-      <button class="ico-btn" onclick="ipc('player_prev')" title="Previous">&#9198;</button>
-      <button class="play-btn" id="btnPlay" onclick="ipc('player_toggle')" title="Play / Pause">&#9654;</button>
-      <button class="ico-btn" onclick="ipc('player_next')" title="Next">&#9197;</button>
+      <button class="ico-btn" onclick="sendIpc('player_prev')" title="Previous">&#9198;</button>
+      <button class="play-btn" id="btnPlay" onclick="sendIpc('player_toggle')" title="Play / Pause">&#9654;</button>
+      <button class="ico-btn" onclick="sendIpc('player_next')" title="Next">&#9197;</button>
       <button class="ico-btn" id="btnRepeat" onclick="cycleRepeat()" title="Repeat">&#8635;</button>
     </div>
     <div class="pb-seek">
@@ -794,7 +794,7 @@
 
   <div class="pb-vol">
     <span>&#128266;</span>
-    <input type="range" id="pbVol" min="0" max="100" value="85" oninput="ipc('player_volume', { volume: this.value / 100 })">
+    <input type="range" id="pbVol" min="0" max="100" value="85" oninput="sendIpc('player_volume', { volume: this.value / 100 })">
   </div>
 </div>
 
@@ -809,7 +809,7 @@ let app = {
   defaultLogo: '__FREEDOM_LOGO__'
 };
 
-function ipc(cmd, extra = {}) {
+function sendIpc(cmd, extra = {}) {
   const msg = JSON.stringify({ cmd, ...extra });
   if (window.ipc && typeof window.ipc.postMessage === 'function') {
     window.ipc.postMessage(msg);
@@ -817,12 +817,12 @@ function ipc(cmd, extra = {}) {
     window.chrome.webview.postMessage(msg);
   }
 }
-function openUrl(url) { ipc('open_url', { url }); }
+function openUrl(url) { sendIpc('open_url', { url }); }
 
 // Drag frameless titlebar
 document.getElementById('titlebar').addEventListener('mousedown', (e) => {
   if (e.target.closest('.tb-controls')) return;
-  if (e.button === 0) ipc('win_drag');
+  if (e.button === 0) sendIpc('win_drag');
 });
 
 // Smooth Cursor Spotlight + Dual Ring (60/120fps lerp)
@@ -880,7 +880,7 @@ navBtns.forEach((btn, idx) => {
     document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
     document.getElementById('page-' + btn.dataset.tab).classList.add('active');
     document.getElementById('mainScroll').scrollTop = 0;
-    if (btn.dataset.tab === 'setup') ipc('refresh_log');
+    if (btn.dataset.tab === 'setup') sendIpc('refresh_log');
   });
 });
 
@@ -923,7 +923,7 @@ function onPlayerModeInput() {
 }
 
 function selectMode(mode, exe) {
-  ipc('set_player_mode', { mode, exe });
+  sendIpc('set_player_mode', { mode, exe });
 }
 
 function applyConfigToUi(c) {
@@ -981,7 +981,7 @@ function saveConfig() {
     auto_update: document.getElementById('cfgAutoUpdate').value,
     auto_update_rc: document.getElementById('cfgAutoUpdateRc').value
   };
-  ipc('save_config', { config: cfg });
+  sendIpc('save_config', { config: cfg });
 }
 
 function applyStatus(st) {
@@ -1015,7 +1015,7 @@ function renderTracks() {
   const isPlaying = app.player?.status === 'playing';
   list.innerHTML = filtered.map(t => {
     const active = t.index === curIdx;
-    return `<div class="track ${active ? 'playing' : ''}" onclick="ipc('player_play_index', { index: ${t.index} })">
+    return `<div class="track ${active ? 'playing' : ''}" onclick="sendIpc('player_play_index', { index: ${t.index} })">
       <div class="track-idx">${active && isPlaying ? '<div class="eq on"><i></i><i></i><i></i></div>' : (t.index + 1)}</div>
       <div class="track-title">${escapeHtml(t.title)}</div>
       <div class="track-artist">${escapeHtml(t.artist)}</div>
@@ -1055,10 +1055,10 @@ function applyPlayer(p) {
 
 function seekTrack(val) {
   const dur = app.player?.duration_ms || 0;
-  if (dur > 0) ipc('player_seek', { ms: Math.round((val / 1000) * dur) });
+  if (dur > 0) sendIpc('player_seek', { ms: Math.round((val / 1000) * dur) });
 }
-function toggleShuffle() { ipc('player_shuffle', { on: !app.player?.shuffle }); }
-function cycleRepeat() { ipc('player_repeat', { mode: ((app.player?.repeat || 0) + 1) % 3 }); }
+function toggleShuffle() { sendIpc('player_shuffle', { on: !app.player?.shuffle }); }
+function cycleRepeat() { sendIpc('player_repeat', { mode: ((app.player?.repeat || 0) + 1) % 3 }); }
 function copyLog() {
   navigator.clipboard?.writeText(document.getElementById('logBox').textContent || '');
   showToast('Log copied to clipboard');
@@ -1150,7 +1150,7 @@ let initTries = 0;
 function requestInit() {
   if (app.initialized || initTries >= 30) return;
   initTries++;
-  ipc('init');
+  sendIpc('init');
   setTimeout(requestInit, 150);
 }
 window.addEventListener('DOMContentLoaded', requestInit);
