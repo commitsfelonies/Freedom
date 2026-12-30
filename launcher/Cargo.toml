@@ -1,0 +1,23 @@
+[package]
+name = "freedom-launcher"
+version = "0.1.0"
+edition = "2021"
+description = "Freedom Launcher — Vice City-inspired companion launcher & built-in local music player for the Freedom custom radio mod"
+license = "MIT"
+repository = "https://github.com/commitsfelonies/Freedom"
+
+[dependencies]
+tao = "0.29"
+wry = "0.47"
+rodio = { version = "0.19", default-features = false, features = ["symphonia-all"] }
+souvlaki = { version = "0.9.3", default-features = false }
+lofty = "0.21"
+rfd = "0.15"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+base64 = "0.22"
+
+[profile.release]
+opt-level = 2
+strip = "symbols"

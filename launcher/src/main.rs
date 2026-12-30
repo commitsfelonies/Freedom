@@ -1,0 +1,434 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod audio;
+mod config;
+mod smtc;
+
+use std::process::Command;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use base64::Engine;
+use serde::Deserialize;
+use serde_json::{json, Value};
+use tao::dpi::LogicalSize;
+use tao::event::{Event, WindowEvent};
+use tao::event_loop::{ControlFlow, EventLoopBuilder};
+use tao::window::WindowBuilder;
+use wry::WebViewBuilder;
+
+#[cfg(target_os = "windows")]
+use tao::platform::windows::WindowExtWindows;
+
+use audio::{PlayerCmd, PlayerHandle, TrackInfo};
+use config::{FreedomToml, LauncherState};
+use smtc::SmtcBridge;
+
+const LOGO_PNG: &[u8] = include_bytes!("../../assets/icon.png");
+const INDEX_HTML: &str = include_str!("ui/index.html");
+
+enum UserEvent {
+    Ipc(String),
+    Tick,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "cmd", rename_all = "snake_case")]
+enum IpcCmd {
+    Init,
+    WinMinimize,
+    WinMaximize,
+    WinClose,
+    WinDrag,
+    PickModsDir,
+    PickMusicDir,
+    PickIconImage,
+    ResetIconImage,
+    PickEmulatorExe,
+    SaveConfig { config: FreedomToml },
+    SetPlayerMode { mode: String, exe: Option<String> },
+    LaunchEmulator,
+    LaunchMelo,
+    OpenModsDir,
+    OpenMusicDir,
+    RefreshLog,
+    ClearLog,
+    RescanMusic,
+    PlayerPlayIndex { index: usize },
+    PlayerToggle,
+    PlayerPlay,
+    PlayerPause,
+    PlayerNext,
+    PlayerPrev,
+    PlayerSeek { ms: u64 },
+    PlayerVolume { volume: f32 },
+    PlayerShuffle { on: bool },
+    PlayerRepeat { mode: u8 },
+    InstallLocalAsi,
+    OpenUrl { url: String },
+}
+
+struct AppCtx {
+    state: LauncherState,
+    toml: FreedomToml,
+    tracks: Vec<TrackInfo>,
+    player: PlayerHandle,
+}
+
+fn default_logo_data_url() -> String {
+    let b64 = base64::engine::general_purpose::STANDARD.encode(LOGO_PNG);
+    format!("data:image/png;base64,{b64}")
+}
+
+fn emit_js(webview: &wry::WebView, event: &str, payload: Value) {
+    let json = serde_json::to_string(&payload).unwrap_or_else(|_| "{}".into());
+    let script = format!("window.__freedomEvent && window.__freedomEvent({event:?}, {json});");
+    let _ = webview.evaluate_script(&script);
+}
+
+fn push_init_state(webview: &wry::WebView, ctx: &AppCtx) {
+    let status = config::asi_status(&ctx.state.mods_dir);
+    let log_text = config::read_log(&ctx.state.mods_dir);
+    let snap = ctx.player.snapshot();
+    emit_js(
+        webview,
+        "init",
+        json!({
+            "state": ctx.state,
+            "config": ctx.toml,
+            "status": status,
+            "tracks": ctx.tracks,
+            "player": snap,
+            "log": log_text,
+            "defaultLogo": default_logo_data_url(),
+            "version": env!("CARGO_PKG_VERSION"),
+        }),
+    );
+}
+
+fn install_local_asi(mods_dir: &str) -> Result<String, String> {
+    if mods_dir.trim().is_empty() {
+        return Err("Choose a mods folder first.".into());
+    }
+    let dir = std::path::Path::new(mods_dir);
+    if !dir.is_dir() {
+        return Err("Selected mods folder does not exist.".into());
+    }
+    // Check sibling freedom.asi next to freedom-launcher.exe, else open file picker.
+    let sibling = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(|p| p.join("freedom.asi")));
+    let src = if let Some(s) = sibling.filter(|p| p.is_file()) {
+        s
+    } else if let Some(picked) = rfd::FileDialog::new()
+        .set_title("Select freedom.asi to install")
+        .add_filter("ASI Plugin", &["asi", "dll"])
+        .pick_file()
+    {
+        picked
+    } else {
+        return Err("Install cancelled.".into());
+    };
+    let dst = dir.join("freedom.asi");
+    std::fs::copy(&src, &dst).map_err(|e| format!("Copy failed (close the emulator first): {e}"))?;
+    Ok(format!("Installed freedom.asi into {}", dir.display()))
+}
+
+fn main() {
+    let state = config::load_state();
+    let toml = if !state.mods_dir.is_empty() {
+        config::load_toml(&state.mods_dir)
+    } else {
+        FreedomToml::default()
+    };
+    let tracks = if !state.music_dir.is_empty() {
+        audio::scan_folder(&state.music_dir)
+    } else {
+        Vec::new()
+    };
+
+    let player = PlayerHandle::start(state.volume, state.shuffle, state.repeat);
+    player.send(PlayerCmd::SetTracks(tracks.clone()));
+
+    let ctx = Arc::new(Mutex::new(AppCtx {
+        state,
+        toml,
+        tracks,
+        player: player.clone(),
+    }));
+
+    let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
+    let proxy = event_loop.create_proxy();
+
+    let window = WindowBuilder::new()
+        .with_title("Freedom Launcher")
+        .with_decorations(false)
+        .with_inner_size(LogicalSize::new(1180.0, 760.0))
+        .with_min_inner_size(LogicalSize::new(960.0, 640.0))
+        .with_resizable(true)
+        .build(&event_loop)
+        .expect("Failed to create window");
+
+    #[cfg(target_os = "windows")]
+    let mut smtc = SmtcBridge::new(window.hwnd() as *mut core::ffi::c_void, player.clone());
+    #[cfg(not(target_os = "windows"))]
+    let mut smtc = SmtcBridge::new(std::ptr::null_mut(), player.clone());
+
+    let ipc_proxy = proxy.clone();
+    let webview = WebViewBuilder::new()
+        .with_html(INDEX_HTML)
+        .with_devtools(cfg!(debug_assertions))
+        .with_ipc_handler(move |req| {
+            let _ = ipc_proxy.send_event(UserEvent::Ipc(req.body().to_string()));
+        })
+        .build(&window)
+        .expect("Failed to initialize WebView2");
+
+    // 4 Hz heartbeat for smooth progress bar & SMTC updates
+    let tick_proxy = proxy.clone();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_millis(250));
+        if tick_proxy.send_event(UserEvent::Tick).is_err() {
+            break;
+        }
+    });
+
+    event_loop.run(move |event, _, control_flow| {
+        *control_flow = ControlFlow::Wait;
+        match event {
+            Event::UserEvent(UserEvent::Tick) => {
+                let snap = player.snapshot();
+                smtc.update(&snap);
+                emit_js(&webview, "player", json!(snap));
+            }
+            Event::UserEvent(UserEvent::Ipc(raw)) => {
+                let Ok(cmd) = serde_json::from_str::<IpcCmd>(&raw) else {
+                    return;
+                };
+                match cmd {
+                    IpcCmd::Init => {
+                        if let Ok(g) = ctx.lock() {
+                            push_init_state(&webview, &g);
+                        }
+                    }
+                    IpcCmd::WinMinimize => window.set_minimized(true),
+                    IpcCmd::WinMaximize => window.set_maximized(!window.is_maximized()),
+                    IpcCmd::WinClose => {
+                        player.send(PlayerCmd::Stop);
+                        *control_flow = ControlFlow::Exit;
+                    }
+                    IpcCmd::WinDrag => {
+                        let _ = window.drag_window();
+                    }
+                    IpcCmd::PickModsDir => {
+                        if let Some(dir) = rfd::FileDialog::new()
+                            .set_title("Select your emulator's mods folder")
+                            .pick_folder()
+                        {
+                            let path = dir.to_string_lossy().to_string();
+                            if let Ok(mut g) = ctx.lock() {
+                                g.state.mods_dir = path.clone();
+                                g.toml = config::load_toml(&path);
+                                let _ = config::save_state(&g.state);
+                                push_init_state(&webview, &g);
+                                emit_js(&webview, "toast", json!({ "kind": "ok", "msg": "Mods folder updated" }));
+                            }
+                        }
+                    }
+                    IpcCmd::PickMusicDir => {
+                        if let Some(dir) = rfd::FileDialog::new()
+                            .set_title("Select your songs folder")
+                            .pick_folder()
+                        {
+                            let path = dir.to_string_lossy().to_string();
+                            let scanned = audio::scan_folder(&path);
+                            let count = scanned.len();
+                            if let Ok(mut g) = ctx.lock() {
+                                g.state.music_dir = path;
+                                g.tracks = scanned.clone();
+                                g.player.send(PlayerCmd::SetTracks(scanned));
+                                let _ = config::save_state(&g.state);
+                                push_init_state(&webview, &g);
+                                emit_js(&webview, "toast", json!({ "kind": "ok", "msg": format!("Loaded {count} track(s) from folder") }));
+                            }
+                        }
+                    }
+                    IpcCmd::RescanMusic => {
+                        if let Ok(mut g) = ctx.lock() {
+                            let scanned = audio::scan_folder(&g.state.music_dir);
+                            let count = scanned.len();
+                            g.tracks = scanned.clone();
+                            g.player.send(PlayerCmd::SetTracks(scanned));
+                            emit_js(&webview, "tracks", json!(g.tracks));
+                            emit_js(&webview, "toast", json!({ "kind": "ok", "msg": format!("Rescanned: {count} track(s)") }));
+                        }
+                    }
+                    IpcCmd::PickIconImage => {
+                        let mods_dir = ctx.lock().map(|g| g.state.mods_dir.clone()).unwrap_or_default();
+                        if let Some(file) = rfd::FileDialog::new()
+                            .set_title("Choose custom station icon")
+                            .add_filter("Images", &["png", "jpg", "jpeg", "bmp"])
+                            .pick_file()
+                        {
+                            match config::set_custom_icon(&mods_dir, &file.to_string_lossy()) {
+                                Ok(name) => {
+                                    if let Ok(g) = ctx.lock() {
+                                        emit_js(&webview, "status", json!(config::asi_status(&g.state.mods_dir)));
+                                    }
+                                    emit_js(&webview, "toast", json!({ "kind": "ok", "msg": format!("Custom icon saved as {name}") }));
+                                }
+                                Err(e) => emit_js(&webview, "toast", json!({ "kind": "err", "msg": e })),
+                            }
+                        }
+                    }
+                    IpcCmd::ResetIconImage => {
+                        if let Ok(g) = ctx.lock() {
+                            config::clear_custom_icons(&g.state.mods_dir);
+                            emit_js(&webview, "status", json!(config::asi_status(&g.state.mods_dir)));
+                            emit_js(&webview, "toast", json!({ "kind": "ok", "msg": "Reset to Freedom eagle emblem" }));
+                        }
+                    }
+                    IpcCmd::PickEmulatorExe => {
+                        if let Some(file) = rfd::FileDialog::new()
+                            .set_title("Select emulator / launcher executable")
+                            .add_filter("Executable", &["exe"])
+                            .pick_file()
+                        {
+                            if let Ok(mut g) = ctx.lock() {
+                                g.state.emulator_exe = file.to_string_lossy().to_string();
+                                let _ = config::save_state(&g.state);
+                                emit_js(&webview, "state", json!(g.state));
+                                emit_js(&webview, "toast", json!({ "kind": "ok", "msg": "Emulator path saved" }));
+                            }
+                        }
+                    }
+                    IpcCmd::SaveConfig { config: new_cfg } => {
+                        if let Ok(mut g) = ctx.lock() {
+                            match config::save_toml(&g.state.mods_dir, &new_cfg) {
+                                Ok(()) => {
+                                    g.toml = new_cfg.clone();
+                                    emit_js(&webview, "config", json!(g.toml));
+                                    emit_js(&webview, "toast", json!({ "kind": "ok", "msg": "Saved freedom.toml (restart emulator to apply)" }));
+                                }
+                                Err(e) => emit_js(&webview, "toast", json!({ "kind": "err", "msg": e })),
+                            }
+                        }
+                    }
+                    IpcCmd::SetPlayerMode { mode, exe } => {
+                        if let Ok(mut g) = ctx.lock() {
+                            g.toml.player = mode.clone();
+                            g.toml.player_exe = exe.unwrap_or_default();
+                            match config::save_toml(&g.state.mods_dir, &g.toml) {
+                                Ok(()) => {
+                                    let label = match mode.as_str() {
+                                        "freedom" => "Your Own Songs (Built-in Player)",
+                                        "melo" => "Melo Desktop",
+                                        "any" => "Any Active Player",
+                                        other => other,
+                                    };
+                                    emit_js(&webview, "config", json!(g.toml));
+                                    emit_js(&webview, "toast", json!({ "kind": "ok", "msg": format!("Radio source set to {label}") }));
+                                }
+                                Err(e) => emit_js(&webview, "toast", json!({ "kind": "err", "msg": e })),
+                            }
+                        }
+                    }
+                    IpcCmd::InstallLocalAsi => {
+                        let mods_dir = ctx.lock().map(|g| g.state.mods_dir.clone()).unwrap_or_default();
+                        match install_local_asi(&mods_dir) {
+                            Ok(msg) => {
+                                emit_js(&webview, "status", json!(config::asi_status(&mods_dir)));
+                                emit_js(&webview, "toast", json!({ "kind": "ok", "msg": msg }));
+                            }
+                            Err(e) => emit_js(&webview, "toast", json!({ "kind": "err", "msg": e })),
+                        }
+                    }
+                    IpcCmd::LaunchEmulator => {
+                        let exe = ctx.lock().map(|g| g.state.emulator_exe.clone()).unwrap_or_default();
+                        if exe.is_empty() || !std::path::Path::new(&exe).is_file() {
+                            emit_js(&webview, "toast", json!({ "kind": "err", "msg": "Pick your emulator launcher in Setup & Logs first" }));
+                        } else {
+                            let parent = std::path::Path::new(&exe).parent().unwrap_or_else(|| std::path::Path::new("."));
+                            match Command::new(&exe).current_dir(parent).spawn() {
+                                Ok(_) => emit_js(&webview, "toast", json!({ "kind": "ok", "msg": "Launching emulator..." })),
+                                Err(e) => emit_js(&webview, "toast", json!({ "kind": "err", "msg": format!("Launch failed: {e}") })),
+                            }
+                        }
+                    }
+                    IpcCmd::LaunchMelo => {
+                        match config::detect_melo_exe() {
+                            Some(p) => {
+                                let _ = Command::new(p).spawn();
+                                emit_js(&webview, "toast", json!({ "kind": "ok", "msg": "Starting Melo Desktop..." }));
+                            }
+                            None => emit_js(&webview, "toast", json!({ "kind": "err", "msg": "Melo Desktop not found. Download from aarush-io/melo-desktop." })),
+                        }
+                    }
+                    IpcCmd::OpenModsDir => {
+                        let d = ctx.lock().map(|g| g.state.mods_dir.clone()).unwrap_or_default();
+                        if !d.is_empty() {
+                            let _ = Command::new("explorer").arg(d).spawn();
+                        }
+                    }
+                    IpcCmd::OpenMusicDir => {
+                        let d = ctx.lock().map(|g| g.state.music_dir.clone()).unwrap_or_default();
+                        if !d.is_empty() {
+                            let _ = Command::new("explorer").arg(d).spawn();
+                        }
+                    }
+                    IpcCmd::RefreshLog => {
+                        let d = ctx.lock().map(|g| g.state.mods_dir.clone()).unwrap_or_default();
+                        emit_js(&webview, "log", json!(config::read_log(&d)));
+                    }
+                    IpcCmd::ClearLog => {
+                        let d = ctx.lock().map(|g| g.state.mods_dir.clone()).unwrap_or_default();
+                        let _ = config::clear_log(&d);
+                        emit_js(&webview, "log", json!(config::read_log(&d)));
+                        emit_js(&webview, "toast", json!({ "kind": "ok", "msg": "Log cleared" }));
+                    }
+                    IpcCmd::PlayerPlayIndex { index } => player.send(PlayerCmd::PlayIndex(index)),
+                    IpcCmd::PlayerToggle => player.send(PlayerCmd::Toggle),
+                    IpcCmd::PlayerPlay => player.send(PlayerCmd::Play),
+                    IpcCmd::PlayerPause => player.send(PlayerCmd::Pause),
+                    IpcCmd::PlayerNext => player.send(PlayerCmd::Next),
+                    IpcCmd::PlayerPrev => player.send(PlayerCmd::Prev),
+                    IpcCmd::PlayerSeek { ms } => player.send(PlayerCmd::SeekMs(ms)),
+                    IpcCmd::PlayerVolume { volume } => {
+                        player.send(PlayerCmd::SetVolume(volume));
+                        if let Ok(mut g) = ctx.lock() {
+                            g.state.volume = volume;
+                            let _ = config::save_state(&g.state);
+                        }
+                    }
+                    IpcCmd::PlayerShuffle { on } => {
+                        player.send(PlayerCmd::SetShuffle(on));
+                        if let Ok(mut g) = ctx.lock() {
+                            g.state.shuffle = on;
+                            let _ = config::save_state(&g.state);
+                        }
+                    }
+                    IpcCmd::PlayerRepeat { mode } => {
+                        player.send(PlayerCmd::SetRepeat(mode));
+                        if let Ok(mut g) = ctx.lock() {
+                            g.state.repeat = mode;
+                            let _ = config::save_state(&g.state);
+                        }
+                    }
+                    IpcCmd::OpenUrl { url } => {
+                        if url.starts_with("https://") {
+                            let _ = Command::new("cmd").args(["/C", "start", "", &url]).spawn();
+                        }
+                    }
+                }
+            }
+            Event::WindowEvent {
+                event: WindowEvent::CloseRequested,
+                ..
+            } => {
+                player.send(PlayerCmd::Stop);
+                *control_flow = ControlFlow::Exit;
+            }
+            _ => {}
+        }
+    });
+}

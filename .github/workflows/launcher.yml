@@ -1,0 +1,37 @@
+name: Launcher CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "launcher/**"
+      - "assets/icon.png"
+      - ".github/workflows/launcher.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-launcher:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build Freedom Launcher
+        working-directory: launcher
+        run: cargo build --release
+
+      - name: Package artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist-launcher | Out-Null
+          Copy-Item launcher/target/release/freedom-launcher.exe dist-launcher/freedom-launcher.exe
+          Get-FileHash dist-launcher/freedom-launcher.exe -Algorithm SHA256 | Format-List
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: freedom-launcher-windows-x64
+          path: dist-launcher/

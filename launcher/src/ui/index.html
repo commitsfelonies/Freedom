@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Freedom Launcher</title>
+<style>
+  :root {
+    --bg: #080410;
+    --bg-2: #120822;
+    --glass: rgba(20, 10, 38, 0.68);
+    --glass-hi: rgba(34, 16, 60, 0.78);
+    --border: rgba(255, 255, 255, 0.08);
+    --border-hi: rgba(255, 92, 168, 0.45);
+    --text: #f8f2ff;
+    --muted: #b0a0c9;
+    --pink: #ff2e88;
+    --coral: #ff7a3d;
+    --gold: #ffd166;
+    --cyan: #00e5d1;
+    --violet: #9b5cff;
+    --grad: linear-gradient(135deg, var(--pink), var(--coral) 55%, var(--gold));
+    --grad-cool: linear-gradient(135deg, var(--cyan), var(--violet) 60%, var(--pink));
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg); color: var(--text);
+  }
+
+  /* Animated Vice City Twilight Background */
+  .bg-scene {
+    position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+    background:
+      radial-gradient(1100px 620px at 18% -10%, rgba(255, 46, 136, 0.24), transparent 62%),
+      radial-gradient(900px 540px at 90% 10%, rgba(0, 229, 209, 0.16), transparent 60%),
+      radial-gradient(1000px 640px at 55% 115%, rgba(255, 122, 61, 0.22), transparent 62%),
+      linear-gradient(165deg, #090412 0%, #140826 52%, #1d092b 100%);
+  }
+  .orb {
+    position: absolute; border-radius: 50%; filter: blur(85px); opacity: 0.42;
+    animation: drift 16s ease-in-out infinite alternate;
+  }
+  .orb.o1 { width: 420px; height: 420px; background: var(--pink); top: -110px; left: -80px; }
+  .orb.o2 { width: 380px; height: 380px; background: var(--cyan); bottom: -90px; right: -80px; animation-duration: 20s; animation-delay: -5s; }
+  .orb.o3 { width: 320px; height: 320px; background: var(--coral); top: 45%; left: 55%; animation-duration: 24s; animation-delay: -9s; opacity: 0.26; }
+  @keyframes drift {
+    0% { transform: translate(0, 0) scale(1); }
+    100% { transform: translate(54px, -38px) scale(1.12); }
+  }
+  /* Subtle scrolling horizon grid */
+  .horizon-grid {
+    position: absolute; left: -20%; right: -20%; bottom: -40px; height: 46%;
+    background-image:
+      linear-gradient(to right, rgba(255, 46, 136, 0.10) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(0, 229, 209, 0.12) 1px, transparent 1px);
+    background-size: 64px 42px;
+    transform: perspective(500px) rotateX(68deg);
+    mask-image: linear-gradient(to top, rgba(0,0,0,0.55) 0%, transparent 90%);
+    animation: gridScroll 14s linear infinite;
+  }
+  @keyframes gridScroll {
+    from { background-position: 0 0; }
+    to { background-position: 0 42px; }
+  }
+
+  /* Signature Smooth Cursor-Following Spotlight & Dual Ring */
+  .cursor-glow {
+    position: fixed; width: 460px; height: 460px; border-radius: 50%;
+    pointer-events: none; z-index: 1; transform: translate(-50%, -50%);
+    background: radial-gradient(circle, rgba(255, 46, 136, 0.16) 0%, rgba(0, 229, 209, 0.08) 38%, transparent 70%);
+    transition: opacity 0.3s ease;
+    opacity: 0;
+  }
+  .cursor-ring {
+    position: fixed; width: 28px; height: 28px; border-radius: 50%;
+    border: 1.5px solid rgba(0, 229, 209, 0.55);
+    box-shadow: 0 0 18px rgba(255, 46, 136, 0.45);
+    pointer-events: none; z-index: 9999; transform: translate(-50%, -50%);
+    transition: width 0.22s var(--ease), height 0.22s var(--ease), border-color 0.22s, opacity 0.25s;
+    opacity: 0;
+  }
+  .cursor-ring.active {
+    width: 44px; height: 44px;
+    border-color: rgba(255, 46, 136, 0.9);
+    background: rgba(255, 46, 136, 0.07);
+  }
+
+  /* App Shell */
+  .shell { position: relative; z-index: 2; display: flex; flex-direction: column; width: 100%; height: 100%; }
+
+  /* Frameless Titlebar */
+  .titlebar {
+    height: 44px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 10px 0 18px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    background: rgba(10, 5, 20, 0.55); backdrop-filter: blur(18px);
+    -webkit-app-region: drag;
+  }
+  .tb-left { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; letter-spacing: 0.6px; }
+  .tb-left img { width: 22px; height: 22px; filter: drop-shadow(0 0 8px rgba(255,46,136,0.5)); }
+  .tb-badge {
+    font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 99px;
+    background: rgba(0,229,209,0.14); color: var(--cyan); border: 1px solid rgba(0,229,209,0.32);
+    letter-spacing: 0.8px; text-transform: uppercase;
+  }
+  .tb-controls { display: flex; gap: 2px; -webkit-app-region: no-drag; }
+  .tb-btn {
+    width: 38px; height: 30px; border: none; border-radius: 8px;
+    background: transparent; color: var(--muted); cursor: pointer; font-size: 14px;
+    transition: all 0.18s var(--ease);
+  }
+  .tb-btn:hover { background: rgba(255,255,255,0.09); color: var(--text); }
+  .tb-btn.close:hover { background: var(--pink); color: #fff; box-shadow: 0 0 16px rgba(255,46,136,0.6); }
+
+  /* Body Layout */
+  .body { flex: 1; display: flex; min-height: 0; }
+
+  /* Sidebar */
+  .sidebar {
+    width: 228px; padding: 20px 14px; display: flex; flex-direction: column; gap: 10px;
+    border-right: 1px solid rgba(255,255,255,0.06);
+    background: rgba(12, 6, 26, 0.45); backdrop-filter: blur(20px);
+    position: relative;
+  }
+  .brand-lockup {
+    display: flex; align-items: center; gap: 12px; padding: 8px 10px 18px;
+    border-bottom: 1px solid rgba(255,255,255,0.06); margin-bottom: 6px;
+  }
+  .logo-halo {
+    position: relative; width: 46px; height: 46px; border-radius: 14px;
+    display: grid; place-items: center;
+    background: linear-gradient(135deg, rgba(255,46,136,0.22), rgba(0,229,209,0.18));
+    border: 1px solid rgba(255,255,255,0.14);
+    box-shadow: 0 8px 26px rgba(255,46,136,0.28);
+  }
+  .logo-halo img { width: 38px; height: 38px; object-fit: contain; transition: transform 0.4s var(--ease); }
+  .logo-halo:hover img { transform: scale(1.1) rotate(-3deg); }
+  .brand-title { font-size: 16px; font-weight: 800; letter-spacing: 0.5px; background: var(--grad); -webkit-background-clip: text; color: transparent; }
+  .brand-sub { font-size: 11px; color: var(--muted); }
+
+  .nav-wrap { position: relative; display: flex; flex-direction: column; gap: 4px; }
+  .nav-pill {
+    position: absolute; left: 0; right: 0; height: 42px; border-radius: 12px;
+    background: linear-gradient(90deg, rgba(255,46,136,0.24), rgba(0,229,209,0.12));
+    border: 1px solid rgba(255,46,136,0.42);
+    box-shadow: 0 6px 24px rgba(255,46,136,0.22), inset 0 1px 0 rgba(255,255,255,0.14);
+    transition: transform 0.34s var(--ease); pointer-events: none; z-index: 0;
+  }
+  .nav-btn {
+    position: relative; z-index: 1; height: 42px; border: none; border-radius: 12px;
+    background: transparent; color: var(--muted); cursor: pointer;
+    display: flex; align-items: center; gap: 11px; padding: 0 14px;
+    font-size: 13.5px; font-weight: 600; transition: color 0.2s var(--ease), transform 0.2s var(--ease);
+    text-align: left;
+  }
+  .nav-btn:hover { color: var(--text); transform: translateX(3px); }
+  .nav-btn.active { color: #fff; }
+  .nav-ico { width: 18px; text-align: center; font-size: 15px; }
+
+  .sidebar-foot { margin-top: auto; padding: 12px; border-radius: 14px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+  .sidebar-foot strong { color: var(--cyan); display: block; margin-bottom: 2px; }
+  .sidebar-foot a { color: var(--gold); text-decoration: none; cursor: pointer; }
+  .sidebar-foot a:hover { text-decoration: underline; }
+
+  /* Content Area */
+  .main { flex: 1; overflow-y: auto; padding: 26px 30px 104px; position: relative; }
+  .main::-webkit-scrollbar { width: 7px; }
+  .main::-webkit-scrollbar-thumb { background: rgba(255,46,136,0.32); border-radius: 99px; }
+
+  .page { display: none; }
+  .page.active { display: block; animation: pageIn 0.42s var(--ease) both; }
+  @keyframes pageIn {
+    from { opacity: 0; transform: translateY(16px) scale(0.985); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .page-head { margin-bottom: 22px; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+  .page-head h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.4px; }
+  .page-head p { color: var(--muted); font-size: 13.5px; margin-top: 4px; }
+
+  /* Magnetic Glass Cards */
+  .card {
+    position: relative; overflow: hidden;
+    background: var(--glass); backdrop-filter: blur(22px);
+    border: 1px solid var(--border); border-radius: 18px;
+    padding: 20px; transition: transform 0.25s var(--ease), border-color 0.25s var(--ease), box-shadow 0.25s var(--ease);
+  }
+  .card::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+    background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), rgba(255,46,136,0.18), rgba(0,229,209,0.08) 45%, transparent 72%);
+    transition: opacity 0.28s var(--ease);
+  }
+  .card:hover { border-color: rgba(255, 92, 168, 0.34); box-shadow: 0 18px 46px rgba(0,0,0,0.34); }
+  .card:hover::before { opacity: 1; }
+
+  /* Hero */
+  .hero {
+    display: flex; align-items: center; justify-content: space-between; gap: 28px;
+    padding: 28px 30px; margin-bottom: 20px;
+    background:
+      linear-gradient(125deg, rgba(255,46,136,0.22) 0%, rgba(20,10,38,0.82) 48%, rgba(0,229,209,0.16) 100%);
+    border: 1px solid rgba(255,122,61,0.34);
+  }
+  .hero-copy h2 { font-size: 30px; font-weight: 900; line-height: 1.1; background: var(--grad); -webkit-background-clip: text; color: transparent; }
+  .hero-copy p { color: #e2d5f4; font-size: 14px; margin: 10px 0 20px; max-width: 490px; line-height: 1.55; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .hero-eagle {
+    position: relative; width: 158px; height: 158px; flex-shrink: 0;
+    display: grid; place-items: center;
+  }
+  .hero-eagle::before {
+    content: ""; position: absolute; inset: 4px; border-radius: 50%;
+    background: conic-gradient(from 0deg, var(--pink), var(--coral), var(--gold), var(--cyan), var(--violet), var(--pink));
+    filter: blur(18px); opacity: 0.55; animation: spin 9s linear infinite;
+  }
+  .hero-eagle img { position: relative; width: 148px; height: 148px; object-fit: contain; filter: drop-shadow(0 12px 24px rgba(0,0,0,0.55)); animation: floatY 4.5s ease-in-out infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes floatY { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+
+  /* Buttons */
+  .btn {
+    position: relative; overflow: hidden;
+    border: 1px solid var(--border); border-radius: 12px;
+    padding: 10px 18px; font-size: 13.5px; font-weight: 700; cursor: pointer;
+    background: rgba(255,255,255,0.06); color: var(--text);
+    display: inline-flex; align-items: center; gap: 8px;
+    transition: transform 0.2s var(--ease), box-shadow 0.25s var(--ease), background 0.2s;
+  }
+  .btn:hover { transform: translateY(-2px); background: rgba(255,255,255,0.11); }
+  .btn:active { transform: scale(0.96); }
+  .btn-primary {
+    background: var(--grad); border: none; color: #fff;
+    box-shadow: 0 10px 28px rgba(255,46,136,0.38);
+  }
+  .btn-primary:hover { box-shadow: 0 14px 36px rgba(255,46,136,0.58); background: var(--grad); }
+  .btn-cyan {
+    background: linear-gradient(135deg, rgba(0,229,209,0.22), rgba(155,92,255,0.26));
+    border: 1px solid rgba(0,229,209,0.45); color: #eafffd;
+  }
+  .btn-sm { padding: 7px 13px; font-size: 12px; border-radius: 10px; }
+
+  /* Grids */
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 18px; }
+  @media (max-width: 1080px) { .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+  .stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.9px; color: var(--muted); font-weight: 700; }
+  .stat-val { font-size: 18px; font-weight: 800; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stat-sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  .dot.ok { background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+  .dot.warn { background: var(--gold); box-shadow: 0 0 10px var(--gold); }
+  .dot.off { background: #ff4d6d; box-shadow: 0 0 10px #ff4d6d; }
+
+  /* Mode Switcher Cards */
+  .mode-card {
+    cursor: pointer; display: flex; flex-direction: column; gap: 6px; padding: 18px;
+    border: 1px solid var(--border); border-radius: 16px; background: rgba(255,255,255,0.03);
+    transition: all 0.24s var(--ease); position: relative; overflow: hidden;
+  }
+  .mode-card:hover { transform: translateY(-3px); border-color: rgba(0,229,209,0.42); }
+  .mode-card.selected {
+    background: linear-gradient(135deg, rgba(255,46,136,0.22), rgba(0,229,209,0.14));
+    border-color: var(--pink);
+    box-shadow: 0 10px 28px rgba(255,46,136,0.24);
+  }
+  .mode-card .tag { font-size: 10px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: var(--cyan); }
+  .mode-card h3 { font-size: 15.5px; font-weight: 800; }
+  .mode-card p { font-size: 12px; color: var(--muted); line-height: 1.45; }
+
+  /* Inputs / Sliders / Toggles */
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-size: 12px; font-weight: 700; color: #e2d5f4; margin-bottom: 6px; }
+  .input {
+    width: 100%; padding: 10px 14px; border-radius: 11px;
+    background: rgba(6, 3, 14, 0.72); border: 1px solid rgba(255,255,255,0.12);
+    color: var(--text); font-size: 13.5px; outline: none; user-select: text;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(0,229,209,0.16); }
+  select.input { cursor: pointer; }
+
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    padding: 11px 0; border-bottom: 1px solid rgba(255,255,255,0.05);
+  }
+  .toggle-row:last-child { border-bottom: none; }
+  .toggle-row .t-title { font-size: 13.5px; font-weight: 700; }
+  .toggle-row .t-desc { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+  .switch {
+    position: relative; width: 44px; height: 24px; flex-shrink: 0; cursor: pointer;
+  }
+  .switch input { display: none; }
+  .switch span {
+    position: absolute; inset: 0; border-radius: 99px;
+    background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.14);
+    transition: all 0.25s var(--ease);
+  }
+  .switch span::after {
+    content: ""; position: absolute; width: 18px; height: 18px; left: 2px; top: 2px;
+    border-radius: 50%; background: #fff; transition: transform 0.25s var(--ease);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+  }
+  .switch input:checked + span { background: var(--grad); border-color: transparent; box-shadow: 0 0 14px rgba(255,46,136,0.48); }
+  .switch input:checked + span::after { transform: translateX(20px); }
+
+  .slider-row { margin: 10px 0 14px; }
+  .slider-head { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 6px; }
+  .slider-head span:last-child { color: var(--cyan); font-weight: 800; font-variant-numeric: tabular-nums; }
+  input[type=range] {
+    -webkit-appearance: none; width: 100%; height: 6px; border-radius: 99px;
+    background: rgba(255,255,255,0.12); outline: none; cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
+    background: var(--grad); box-shadow: 0 0 12px rgba(255,46,136,0.75);
+    border: 2px solid #fff; transition: transform 0.15s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+  /* Music Player Tracklist */
+  .track-list { max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 4px; }
+  .track-list::-webkit-scrollbar { width: 6px; }
+  .track-list::-webkit-scrollbar-thumb { background: rgba(0,229,209,0.3); border-radius: 99px; }
+  .track {
+    display: grid; grid-template-columns: 34px 1fr 160px 64px; align-items: center; gap: 12px;
+    padding: 9px 12px; border-radius: 11px; cursor: pointer;
+    border: 1px solid transparent; transition: all 0.18s var(--ease);
+  }
+  .track:hover { background: rgba(255,255,255,0.06); transform: translateX(3px); }
+  .track.playing {
+    background: linear-gradient(90deg, rgba(255,46,136,0.22), rgba(0,229,209,0.10));
+    border-color: rgba(255,46,136,0.45);
+  }
+  .track-idx { color: var(--muted); font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
+  .track-title { font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .track-artist { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .track-dur { font-size: 12px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* Equalizer Bars */
+  .eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
+  .eq i { width: 3px; background: var(--cyan); border-radius: 2px; height: 4px; transition: height 0.2s; }
+  .eq.on i:nth-child(1) { animation: eq 0.65s ease-in-out infinite alternate; }
+  .eq.on i:nth-child(2) { animation: eq 0.45s ease-in-out infinite alternate-reverse; background: var(--pink); }
+  .eq.on i:nth-child(3) { animation: eq 0.78s ease-in-out infinite alternate; background: var(--gold); }
+  @keyframes eq { from { height: 3px; } to { height: 14px; } }
+
+  /* Radio Wheel Preview */
+  .wheel-preview {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 30px; min-height: 290px;
+    background: radial-gradient(circle at center, rgba(255,46,136,0.18), rgba(8,4,16,0.92) 72%);
+  }
+  .wheel-disc {
+    position: relative; width: 170px; height: 170px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: rgba(15, 8, 28, 0.85);
+    border: 2px solid rgba(0,229,209,0.5);
+    box-shadow: 0 0 38px rgba(255,46,136,0.34), inset 0 0 24px rgba(0,229,209,0.18);
+  }
+  .wheel-disc img { width: 126px; height: 126px; object-fit: contain; filter: drop-shadow(0 8px 16px rgba(0,0,0,0.65)); }
+  .wheel-name { font-size: 22px; font-weight: 900; margin-top: 18px; letter-spacing: 0.6px; }
+  .wheel-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* Log Viewer */
+  .log-box {
+    background: rgba(5, 2, 12, 0.85); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px; padding: 14px; font-family: "Cascadia Code", Consolas, monospace;
+    font-size: 11.5px; color: #d5c7eb; line-height: 1.55;
+    max-height: 310px; overflow-y: auto; white-space: pre-wrap; user-select: text;
+  }
+
+  /* Persistent Bottom Player Bar */
+  .player-bar {
+    position: fixed; left: 228px; right: 0; bottom: 0; height: 78px; z-index: 20;
+    background: rgba(12, 5, 25, 0.84); backdrop-filter: blur(26px);
+    border-top: 1px solid rgba(255,46,136,0.28);
+    display: flex; align-items: center; gap: 18px; padding: 0 24px;
+  }
+  .pb-info { display: flex; align-items: center; gap: 12px; width: 250px; min-width: 0; }
+  .pb-art {
+    width: 48px; height: 48px; border-radius: 10px; overflow: hidden; flex-shrink: 0;
+    background: linear-gradient(135deg, rgba(255,46,136,0.3), rgba(0,229,209,0.2));
+    border: 1px solid rgba(255,255,255,0.14); display: grid; place-items: center;
+  }
+  .pb-art img { width: 100%; height: 100%; object-fit: cover; }
+  .pb-meta { min-width: 0; }
+  .pb-title { font-size: 13.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pb-artist { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .pb-center { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+  .pb-controls { display: flex; align-items: center; gap: 10px; }
+  .ico-btn {
+    width: 34px; height: 34px; border-radius: 50%; border: none; cursor: pointer;
+    background: transparent; color: var(--muted); font-size: 14px; transition: all 0.18s var(--ease);
+    display: grid; place-items: center;
+  }
+  .ico-btn:hover { color: #fff; background: rgba(255,255,255,0.09); transform: scale(1.08); }
+  .ico-btn.on { color: var(--cyan); }
+  .play-btn {
+    width: 40px; height: 40px; border-radius: 50%; border: none; cursor: pointer;
+    background: var(--grad); color: #fff; font-size: 15px; display: grid; place-items: center;
+    box-shadow: 0 6px 20px rgba(255,46,136,0.5); transition: transform 0.18s var(--ease);
+  }
+  .play-btn:hover { transform: scale(1.1); }
+  .pb-seek { width: 100%; max-width: 460px; display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  .pb-vol { width: 138px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+
+  /* Toast */
+  .toast {
+    position: fixed; top: 58px; right: 24px; z-index: 9998;
+    padding: 11px 18px; border-radius: 12px; font-size: 13px; font-weight: 700;
+    background: rgba(20, 10, 40, 0.92); backdrop-filter: blur(20px);
+    border: 1px solid var(--cyan); color: #fff;
+    box-shadow: 0 14px 36px rgba(0,0,0,0.45);
+    transform: translateY(-18px); opacity: 0; pointer-events: none;
+    transition: all 0.3s var(--ease);
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.err { border-color: var(--pink); }
+
+  /* Ripple */
+  .ripple {
+    position: absolute; border-radius: 50%; pointer-events: none;
+    background: rgba(255,255,255,0.38); transform: scale(0);
+    animation: rip 0.55s var(--ease) forwards;
+  }
+  @keyframes rip { to { transform: scale(3.5); opacity: 0; } }
+</style>
+</head>
+<body>
+<div class="bg-scene">
+  <div class="orb o1"></div>
+  <div class="orb o2"></div>
+  <div class="orb o3"></div>
+  <div class="horizon-grid"></div>
+</div>
+<div class="cursor-glow" id="cursorGlow"></div>
+<div class="cursor-ring" id="cursorRing"></div>
+<div class="toast" id="toast"></div>
+
+<div class="shell">
+  <!-- Titlebar -->
+  <div class="titlebar" id="titlebar">
+    <div class="tb-left">
+      <img id="tbLogo" alt="">
+      <span>FREEDOM LAUNCHER</span>
+      <span class="tb-badge" id="verBadge">v0.1.0</span>
+    </div>
+    <div class="tb-controls">
+      <button class="tb-btn" onclick="ipc('win_minimize')" title="Minimize">&#8211;</button>
+      <button class="tb-btn" onclick="ipc('win_maximize')" title="Maximize">&#9633;</button>
+      <button class="tb-btn close" onclick="ipc('win_close')" title="Close">&#10005;</button>
+    </div>
+  </div>
+
+  <div class="body">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand-lockup">
+        <div class="logo-halo"><img id="sideLogo" alt="Freedom"></div>
+        <div>
+          <div class="brand-title">FREEDOM</div>
+          <div class="brand-sub">Custom Radio Hub</div>
+        </div>
+      </div>
+
+      <div class="nav-wrap" id="navWrap">
+        <div class="nav-pill" id="navPill"></div>
+        <button class="nav-btn active" data-tab="home"><span class="nav-ico">&#10022;</span>Overview</button>
+        <button class="nav-btn" data-tab="songs"><span class="nav-ico">&#9835;</span>Your Own Songs</button>
+        <button class="nav-btn" data-tab="brand"><span class="nav-ico">&#9733;</span>Station Brand</button>
+        <button class="nav-btn" data-tab="audio"><span class="nav-ico">&#9881;</span>Audio &amp; Mod</button>
+        <button class="nav-btn" data-tab="setup"><span class="nav-ico">&#9638;</span>Setup &amp; Logs</button>
+      </div>
+
+      <div class="sidebar-foot">
+        <strong>Credits</strong>
+        Melo by <a onclick="openUrl('https://github.com/aarush-io/melo-desktop')">aarush-io</a> (GPL-3.0)<br>
+        Base mod by c4k3ss (MIT)
+      </div>
+    </aside>
+
+    <!-- Main Pages -->
+    <main class="main" id="mainScroll">
+      <!-- OVERVIEW -->
+      <section class="page active" id="page-home">
+        <div class="card hero">
+          <div class="hero-copy">
+            <h2>YOUR STATION.<br>YOUR SOUND.</h2>
+            <p>Control your custom in-game radio station in style — play your own local song folder with the built-in player, route <strong>Melo Desktop</strong>, or follow <em>any</em> Windows media app, complete with analog FM tune-in FX.</p>
+            <div class="hero-actions">
+              <button class="btn btn-primary" onclick="ipc('launch_emulator')">&#9654; Launch Emulator</button>
+              <button class="btn btn-cyan" onclick="ipc('install_local_asi')">&#10515; Install freedom.asi</button>
+              <button class="btn" onclick="ipc('launch_melo')">&#9836; Open Melo</button>
+            </div>
+          </div>
+          <div class="hero-eagle"><img id="heroLogo" alt="Freedom Emblem"></div>
+        </div>
+
+        <div class="grid-4">
+          <div class="card">
+            <div class="stat-label">Plugin Status</div>
+            <div class="stat-val" id="statAsi">Checking...</div>
+            <div class="stat-sub" id="statAsiSub">—</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">Station Name</div>
+            <div class="stat-val" id="statName">Freedom</div>
+            <div class="stat-sub">Editable without recompile</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">Active Source</div>
+            <div class="stat-val" id="statSource">Melo</div>
+            <div class="stat-sub" id="statSourceSub">SMTC + WASAPI Loopback</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">Own Songs Library</div>
+            <div class="stat-val" id="statSongs">0 tracks</div>
+            <div class="stat-sub" id="statSongsSub">No folder linked</div>
+          </div>
+        </div>
+
+        <div class="page-head" style="margin-top:8px;">
+          <div><h1 style="font-size:19px;">Quick Source Switch</h1><p>Click a card to switch your in-game radio source instantly.</p></div>
+        </div>
+        <div class="grid-3">
+          <div class="mode-card" id="mode-freedom" onclick="selectMode('freedom','freedom-launcher.exe')">
+            <div class="tag">Built-in Player</div>
+            <h3>&#9835; Your Own Songs</h3>
+            <p>Plays the local folder you link right inside Freedom Launcher — zero external player needed.</p>
+          </div>
+          <div class="mode-card" id="mode-melo" onclick="selectMode('melo','')">
+            <div class="tag">Recommended</div>
+            <h3>&#9836; Melo Desktop</h3>
+            <p>Routes your Melo Desktop app cleanly through the game's speakers in shared audio mode.</p>
+          </div>
+          <div class="mode-card" id="mode-any" onclick="selectMode('any','')">
+            <div class="tag">Universal</div>
+            <h3>&#10023; Any Player</h3>
+            <p>Follows whichever Windows media session is active (VLC, foobar2000, browser, Apple Music).</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- YOUR OWN SONGS -->
+      <section class="page" id="page-songs">
+        <div class="page-head">
+          <div>
+            <h1>Your Own Songs</h1>
+            <p>Link any folder of MP3, FLAC, WAV, M4A, AAC, or OGG files — hear them in-game directly from the built-in player.</p>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-primary" onclick="selectMode('freedom','freedom-launcher.exe')">&#9733; Use for In-Game Radio</button>
+            <button class="btn" onclick="ipc('pick_music_dir')">&#128193; Link Folder</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:14px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <div style="min-width:0;flex:1;">
+              <div class="stat-label">Linked Folder</div>
+              <div id="musicDirLabel" style="font-size:13px;color:#e2d5f4;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">None selected yet</div>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-sm" onclick="ipc('rescan_music')">&#8635; Rescan</button>
+              <button class="btn btn-sm" onclick="ipc('open_music_dir')">Open</button>
+            </div>
+          </div>
+          <div class="field" style="margin:14px 0 0;">
+            <input class="input" id="songSearch" placeholder="Search tracks, artists, or albums..." oninput="renderTracks()">
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="track-list" id="trackList"></div>
+        </div>
+      </section>
+
+      <!-- STATION BRAND -->
+      <section class="page" id="page-brand">
+        <div class="page-head">
+          <div><h1>Station Brand</h1><p>Customize the name and logo shown on your in-game radio wheel — zero recompiling.</p></div>
+          <button class="btn btn-primary" onclick="saveConfig()">&#10003; Save Brand</button>
+        </div>
+
+        <div class="grid-2">
+          <div class="card wheel-preview">
+            <div class="wheel-disc"><img id="previewLogo" alt="Station Icon"></div>
+            <div class="wheel-name" id="previewName">Freedom</div>
+            <div class="wheel-sub">Live Radio Wheel Preview</div>
+          </div>
+
+          <div class="card">
+            <div class="field">
+              <label for="cfgStationName">Station Name</label>
+              <input class="input" id="cfgStationName" maxlength="63" placeholder="Freedom" oninput="updateBrandPreview()">
+            </div>
+            <div class="field">
+              <label>Station Icon (PNG / JPG / BMP)</label>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <button class="btn btn-cyan" onclick="ipc('pick_icon_image')">&#128444; Choose Image</button>
+                <button class="btn" onclick="ipc('reset_icon_image')">&#8634; Reset to Eagle</button>
+              </div>
+              <div id="customIconNote" class="stat-sub" style="margin-top:8px;">Using default Freedom eagle emblem</div>
+            </div>
+            <div class="toggle-row" style="margin-top:14px;">
+              <div>
+                <div class="t-title">Show Track Album Art</div>
+                <div class="t-desc">Replaces the station icon dynamically with the playing song's cover.</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="cfgAlbumArtBrand" onchange="syncCheckbox('cfgAlbumArtBrand','cfgAlbumArt')"><span></span></label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- AUDIO & MOD SETTINGS -->
+      <section class="page" id="page-audio">
+        <div class="page-head">
+          <div><h1>Audio &amp; Mod Settings</h1><p>Every option writes cleanly to <code>freedom.toml</code> inside your mods folder.</p></div>
+          <button class="btn btn-primary" onclick="saveConfig()">&#10003; Save freedom.toml</button>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin-bottom:14px;font-size:15.5px;">Source &amp; Analog FM FX</h3>
+            <div class="field">
+              <label for="cfgPlayer">Player Mode</label>
+              <select class="input" id="cfgPlayer" onchange="onPlayerModeInput()">
+                <option value="freedom">freedom — Built-in "Your Own Songs" player</option>
+                <option value="melo">melo — Melo Desktop</option>
+                <option value="any">any — Active Windows SMTC session</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="cfgPlayerExe">Executable Override (optional)</label>
+              <input class="input" id="cfgPlayerExe" placeholder="e.g. freedom-launcher.exe or vlc.exe">
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <div class="t-title">Analog FM Tune-In FX</div>
+                <div class="t-desc">Synthesizes a dial click + soft static swoosh when tuning in.</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="cfgTuningStatic"><span></span></label>
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head"><span>Static Volume</span><span id="lblStaticDb">-18.0 dB</span></div>
+              <input type="range" id="cfgTuningStaticDb" min="-40" max="-3" step="0.5" oninput="updateSliders()">
+            </div>
+            <button class="btn btn-cyan btn-sm" onclick="previewFmFx()">&#128266; Preview FM FX</button>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-bottom:10px;font-size:15.5px;">Radio Behavior &amp; Loudness</h3>
+            <div class="toggle-row">
+              <div><div class="t-title">Album Art on Wheel</div><div class="t-desc">Show current song cover art on the radio wheel.</div></div>
+              <label class="switch"><input type="checkbox" id="cfgAlbumArt" onchange="syncCheckbox('cfgAlbumArt','cfgAlbumArtBrand')"><span></span></label>
+            </div>
+            <div class="toggle-row">
+              <div><div class="t-title">Pause on Start</div><div class="t-desc">Pause external player if playing when world loads.</div></div>
+              <label class="switch"><input type="checkbox" id="cfgPauseOnStart"><span></span></label>
+            </div>
+            <div class="toggle-row">
+              <div><div class="t-title">Continuous Playback</div><div class="t-desc">Keep playing silently when tuned away (live radio feel).</div></div>
+              <label class="switch"><input type="checkbox" id="cfgContinuous"><span></span></label>
+            </div>
+            <div class="toggle-row">
+              <div><div class="t-title">World Radios</div><div class="t-desc">Also route audio when nearby world radios tune to Freedom.</div></div>
+              <label class="switch"><input type="checkbox" id="cfgWorldRadios"><span></span></label>
+            </div>
+            <div class="toggle-row">
+              <div><div class="t-title">Controller Skip</div><div class="t-desc">Hold D-pad Left + B/X (Circle/Square) to skip tracks.</div></div>
+              <label class="switch"><input type="checkbox" id="cfgControllerSkip"><span></span></label>
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>Output Gain (volume_db)</span><span id="lblVolDb">0.0 dB</span></div>
+              <input type="range" id="cfgVolDb" min="-20" max="10" step="0.5" oninput="updateSliders()">
+            </div>
+            <div class="toggle-row">
+              <div><div class="t-title">Live Loudness Normalization</div><div class="t-desc">ITU-R BS.1770 metering to match built-in stations.</div></div>
+              <label class="switch"><input type="checkbox" id="cfgNorm"><span></span></label>
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>Target Loudness</span><span id="lblLufs">-14.0 LUFS</span></div>
+              <input type="range" id="cfgLufs" min="-30" max="-5" step="0.5" oninput="updateSliders()">
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-bottom:12px;font-size:15.5px;">Self-Update Checks (freedom.asi)</h3>
+          <div class="grid-2" style="margin-bottom:0;">
+            <div class="field" style="margin:0;">
+              <label for="cfgAutoUpdate">Stable Updates</label>
+              <select class="input" id="cfgAutoUpdate">
+                <option value="on">on — download automatically</option>
+                <option value="ask">ask — prompt before downloading</option>
+                <option value="off">off — manual only</option>
+              </select>
+            </div>
+            <div class="field" style="margin:0;">
+              <label for="cfgAutoUpdateRc">Release Candidates</label>
+              <select class="input" id="cfgAutoUpdateRc">
+                <option value="off">off (recommended)</option>
+                <option value="ask">ask</option>
+                <option value="on">on</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SETUP & LOGS -->
+      <section class="page" id="page-setup">
+        <div class="page-head">
+          <div><h1>Setup &amp; Logs</h1><p>Manage your mods folder, emulator launcher path, and inspect live <code>freedom.log</code> output.</p></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="stat-label">Mods Folder</div>
+            <div id="modsDirLabel" style="font-size:13px;margin:8px 0 12px;word-break:break-all;color:#e2d5f4;">Not set</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-sm btn-cyan" onclick="ipc('pick_mods_dir')">&#128193; Change Folder</button>
+              <button class="btn btn-sm" onclick="ipc('open_mods_dir')">Open Folder</button>
+              <button class="btn btn-sm btn-primary" onclick="ipc('install_local_asi')">&#10515; Install freedom.asi</button>
+            </div>
+            <div id="asiShaLabel" class="stat-sub" style="margin-top:10px;font-family:Consolas,monospace;">—</div>
+          </div>
+
+          <div class="card">
+            <div class="stat-label">Emulator / Launcher Executable</div>
+            <div id="emuExeLabel" style="font-size:13px;margin:8px 0 12px;word-break:break-all;color:#e2d5f4;">Not set</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-sm btn-cyan" onclick="ipc('pick_emulator_exe')">&#128193; Browse .exe</button>
+              <button class="btn btn-sm btn-primary" onclick="ipc('launch_emulator')">&#9654; Launch Now</button>
+            </div>
+            <div class="stat-sub" style="margin-top:10px;">Freedom never modifies or redistributes emulator/game files.</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <div class="stat-label">freedom.log (Last 220 lines)</div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-sm" onclick="ipc('refresh_log')">&#8635; Refresh</button>
+              <button class="btn btn-sm" onclick="copyLog()">Copy</button>
+              <button class="btn btn-sm" onclick="ipc('clear_log')">Clear</button>
+            </div>
+          </div>
+          <div class="log-box" id="logBox">Loading...</div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- Persistent Bottom Player Bar -->
+<div class="player-bar">
+  <div class="pb-info">
+    <div class="pb-art" id="pbArt"><span style="font-size:20px;">&#9835;</span></div>
+    <div class="pb-meta">
+      <div class="pb-title" id="pbTitle">Nothing playing</div>
+      <div class="pb-artist" id="pbArtist">Link a folder in Your Own Songs</div>
+    </div>
+    <div class="eq" id="pbEq"><i></i><i></i><i></i></div>
+  </div>
+
+  <div class="pb-center">
+    <div class="pb-controls">
+      <button class="ico-btn" id="btnShuffle" onclick="toggleShuffle()" title="Shuffle">&#8646;</button>
+      <button class="ico-btn" onclick="ipc('player_prev')" title="Previous">&#9198;</button>
+      <button class="play-btn" id="btnPlay" onclick="ipc('player_toggle')" title="Play / Pause">&#9654;</button>
+      <button class="ico-btn" onclick="ipc('player_next')" title="Next">&#9197;</button>
+      <button class="ico-btn" id="btnRepeat" onclick="cycleRepeat()" title="Repeat">&#8635;</button>
+    </div>
+    <div class="pb-seek">
+      <span id="pbPos">0:00</span>
+      <input type="range" id="pbSeek" min="0" max="1000" value="0" onchange="seekTrack(this.value)">
+      <span id="pbDur">0:00</span>
+    </div>
+  </div>
+
+  <div class="pb-vol">
+    <span>&#128266;</span>
+    <input type="range" id="pbVol" min="0" max="100" value="85" oninput="ipc('player_volume', { volume: this.value / 100 })">
+  </div>
+</div>
+
+<script>
+let app = {
+  state: {},
+  config: {},
+  status: {},
+  tracks: [],
+  player: {},
+  defaultLogo: ''
+};
+
+function ipc(cmd, extra = {}) {
+  window.ipc.postMessage(JSON.stringify({ cmd, ...extra }));
+}
+function openUrl(url) { ipc('open_url', { url }); }
+
+// Drag frameless titlebar
+document.getElementById('titlebar').addEventListener('mousedown', (e) => {
+  if (e.target.closest('.tb-controls')) return;
+  if (e.button === 0) ipc('win_drag');
+});
+
+// Smooth Cursor Spotlight + Dual Ring (60/120fps lerp)
+let mx = window.innerWidth / 2, my = window.innerHeight / 2;
+let gx = mx, gy = my, rx = mx, ry = my;
+const glow = document.getElementById('cursorGlow');
+const ring = document.getElementById('cursorRing');
+
+window.addEventListener('mousemove', (e) => {
+  mx = e.clientX; my = e.clientY;
+  glow.style.opacity = '1'; ring.style.opacity = '1';
+  const hit = e.target.closest('button, .mode-card, .track, .switch, input, select');
+  ring.classList.toggle('active', !!hit);
+  // Card spotlight highlight
+  const card = e.target.closest('.card');
+  if (card) {
+    const r = card.getBoundingClientRect();
+    card.style.setProperty('--mx', `${e.clientX - r.left}px`);
+    card.style.setProperty('--my', `${e.clientY - r.top}px`);
+  }
+});
+window.addEventListener('mouseleave', () => { glow.style.opacity = '0'; ring.style.opacity = '0'; });
+
+(function animCursor() {
+  gx += (mx - gx) * 0.12; gy += (my - gy) * 0.12;
+  rx += (mx - rx) * 0.28; ry += (my - ry) * 0.28;
+  glow.style.left = gx + 'px'; glow.style.top = gy + 'px';
+  ring.style.left = rx + 'px'; ring.style.top = ry + 'px';
+  requestAnimationFrame(animCursor);
+})();
+
+// Button ripple micro-interaction
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.btn, .play-btn');
+  if (!b) return;
+  const r = b.getBoundingClientRect();
+  const s = document.createElement('span');
+  s.className = 'ripple';
+  const sz = Math.max(r.width, r.height);
+  s.style.width = s.style.height = sz + 'px';
+  s.style.left = (e.clientX - r.left - sz / 2) + 'px';
+  s.style.top = (e.clientY - r.top - sz / 2) + 'px';
+  b.appendChild(s);
+  setTimeout(() => s.remove(), 560);
+});
+
+// Sliding Nav Pill & Tabs
+const navBtns = [...document.querySelectorAll('.nav-btn')];
+const navPill = document.getElementById('navPill');
+navBtns.forEach((btn, idx) => {
+  btn.addEventListener('click', () => {
+    navBtns.forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    navPill.style.transform = `translateY(${idx * 46}px)`;
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById('page-' + btn.dataset.tab).classList.add('active');
+    document.getElementById('mainScroll').scrollTop = 0;
+    if (btn.dataset.tab === 'setup') ipc('refresh_log');
+  });
+});
+
+let toastTimer = null;
+function showToast(msg, kind = 'ok') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show' + (kind === 'err' ? ' err' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+function fmtMs(ms) {
+  const s = Math.max(0, Math.floor((ms || 0) / 1000));
+  const m = Math.floor(s / 60);
+  return `${m}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function syncCheckbox(a, b) {
+  document.getElementById(b).checked = document.getElementById(a).checked;
+}
+
+function updateSliders() {
+  document.getElementById('lblStaticDb').textContent = `${parseFloat(document.getElementById('cfgTuningStaticDb').value).toFixed(1)} dB`;
+  document.getElementById('lblVolDb').textContent = `${parseFloat(document.getElementById('cfgVolDb').value).toFixed(1)} dB`;
+  document.getElementById('lblLufs').textContent = `${parseFloat(document.getElementById('cfgLufs').value).toFixed(1)} LUFS`;
+}
+
+function updateBrandPreview() {
+  const name = document.getElementById('cfgStationName').value.trim() || 'Freedom';
+  document.getElementById('previewName').textContent = name;
+  document.getElementById('statName').textContent = name;
+}
+
+function onPlayerModeInput() {
+  const mode = document.getElementById('cfgPlayer').value;
+  const exe = document.getElementById('cfgPlayerExe');
+  if (mode === 'freedom' && !exe.value) exe.value = 'freedom-launcher.exe';
+  if (mode === 'melo' && exe.value === 'freedom-launcher.exe') exe.value = '';
+}
+
+function selectMode(mode, exe) {
+  ipc('set_player_mode', { mode, exe });
+}
+
+function applyConfigToUi(c) {
+  if (!c) return;
+  app.config = c;
+  document.getElementById('cfgStationName').value = c.station_name || 'Freedom';
+  document.getElementById('cfgPlayer').value = ['freedom','melo','any'].includes(c.player) ? c.player : 'any';
+  document.getElementById('cfgPlayerExe').value = c.player_exe || '';
+  document.getElementById('cfgTuningStatic').checked = !!c.tuning_static;
+  document.getElementById('cfgTuningStaticDb').value = c.tuning_static_db ?? -18;
+  document.getElementById('cfgAlbumArt').checked = !!c.album_art;
+  document.getElementById('cfgAlbumArtBrand').checked = !!c.album_art;
+  document.getElementById('cfgPauseOnStart').checked = !!c.pause_on_start;
+  document.getElementById('cfgContinuous').checked = !!c.continuous_playback;
+  document.getElementById('cfgWorldRadios').checked = !!c.world_radios;
+  document.getElementById('cfgControllerSkip').checked = !!c.controller_skip;
+  document.getElementById('cfgVolDb').value = c.volume_db ?? 0;
+  document.getElementById('cfgNorm').checked = !!c.normalize_local_files;
+  document.getElementById('cfgLufs').value = c.local_files_lufs ?? -14;
+  document.getElementById('cfgAutoUpdate').value = c.auto_update || 'on';
+  document.getElementById('cfgAutoUpdateRc').value = c.auto_update_rc || 'off';
+  updateSliders();
+  updateBrandPreview();
+
+  // Mode cards & overview pill
+  ['freedom','melo','any'].forEach(m => document.getElementById('mode-' + m)?.classList.remove('selected'));
+  if (['freedom','melo','any'].includes(c.player)) {
+    document.getElementById('mode-' + c.player)?.classList.add('selected');
+  }
+  const srcMap = {
+    freedom: ['Own Songs', 'Built-in folder player'],
+    melo: ['Melo Desktop', 'SMTC + WASAPI Loopback'],
+    any: ['Any Player', 'Active Windows SMTC app']
+  };
+  const [title, sub] = srcMap[c.player] || [c.player || 'Custom', c.player_exe || 'Custom executable'];
+  document.getElementById('statSource').textContent = title;
+  document.getElementById('statSourceSub').textContent = sub;
+}
+
+function saveConfig() {
+  const cfg = {
+    station_name: document.getElementById('cfgStationName').value.trim() || 'Freedom',
+    player: document.getElementById('cfgPlayer').value,
+    player_exe: document.getElementById('cfgPlayerExe').value.trim(),
+    tuning_static: document.getElementById('cfgTuningStatic').checked,
+    tuning_static_db: parseFloat(document.getElementById('cfgTuningStaticDb').value),
+    album_art: document.getElementById('cfgAlbumArt').checked,
+    pause_on_start: document.getElementById('cfgPauseOnStart').checked,
+    continuous_playback: document.getElementById('cfgContinuous').checked,
+    world_radios: document.getElementById('cfgWorldRadios').checked,
+    controller_skip: document.getElementById('cfgControllerSkip').checked,
+    volume_db: parseFloat(document.getElementById('cfgVolDb').value),
+    normalize_local_files: document.getElementById('cfgNorm').checked,
+    local_files_lufs: parseFloat(document.getElementById('cfgLufs').value),
+    auto_update: document.getElementById('cfgAutoUpdate').value,
+    auto_update_rc: document.getElementById('cfgAutoUpdateRc').value
+  };
+  ipc('save_config', { config: cfg });
+}
+
+function applyStatus(st) {
+  if (!st) return;
+  app.status = st;
+  const ok = st.installed;
+  document.getElementById('statAsi').innerHTML = ok ? '<span class="dot ok"></span>Installed' : '<span class="dot warn"></span>Missing';
+  document.getElementById('statAsiSub').textContent = ok ? `${(st.size_bytes / 1024).toFixed(0)} KB · Ready` : 'Click Install freedom.asi';
+  document.getElementById('asiShaLabel').textContent = ok && st.sha256 ? `SHA-256: ${st.sha256.slice(0, 24)}...` : 'freedom.asi not found in selected mods folder';
+
+  const iconUrl = st.custom_icon_data_url || app.defaultLogo;
+  if (iconUrl) document.getElementById('previewLogo').src = iconUrl;
+  document.getElementById('customIconNote').textContent = st.custom_icon_name
+    ? `Active custom icon: ${st.custom_icon_name} (saved beside freedom.asi)`
+    : 'Using default Freedom eagle emblem';
+}
+
+function renderTracks() {
+  const list = document.getElementById('trackList');
+  const q = (document.getElementById('songSearch').value || '').toLowerCase();
+  const filtered = (app.tracks || []).filter(t =>
+    !q || t.title.toLowerCase().includes(q) || t.artist.toLowerCase().includes(q) || t.album.toLowerCase().includes(q)
+  );
+  if (!filtered.length) {
+    list.innerHTML = `<div style="padding:36px;text-align:center;color:var(--muted);font-size:13.5px;">
+      ${app.tracks.length ? 'No tracks match your search.' : 'No folder linked yet. Click <b>Link Folder</b> to load your own MP3, FLAC, WAV, M4A, or OGG songs.'}
+    </div>`;
+    return;
+  }
+  const curIdx = app.player?.current_index;
+  const isPlaying = app.player?.status === 'playing';
+  list.innerHTML = filtered.map(t => {
+    const active = t.index === curIdx;
+    return `<div class="track ${active ? 'playing' : ''}" onclick="ipc('player_play_index', { index: ${t.index} })">
+      <div class="track-idx">${active && isPlaying ? '<div class="eq on"><i></i><i></i><i></i></div>' : (t.index + 1)}</div>
+      <div class="track-title">${escapeHtml(t.title)}</div>
+      <div class="track-artist">${escapeHtml(t.artist)}</div>
+      <div class="track-dur">${fmtMs(t.duration_ms)}</div>
+    </div>`;
+  }).join('');
+}
+
+function applyPlayer(p) {
+  if (!p) return;
+  const prevIdx = app.player?.current_index;
+  const prevStatus = app.player?.status;
+  app.player = p;
+  document.getElementById('pbTitle').textContent = p.title || 'Nothing playing';
+  document.getElementById('pbArtist').textContent = p.artist || (app.tracks.length ? `${app.tracks.length} tracks ready` : 'Link a folder in Your Own Songs');
+  document.getElementById('btnPlay').innerHTML = p.status === 'playing' ? '&#10074;&#10074;' : '&#9654;';
+  document.getElementById('pbEq').classList.toggle('on', p.status === 'playing');
+  document.getElementById('pbPos').textContent = fmtMs(p.position_ms);
+  document.getElementById('pbDur').textContent = fmtMs(p.duration_ms);
+  const ratio = p.duration_ms > 0 ? Math.min(1000, Math.round((p.position_ms / p.duration_ms) * 1000)) : 0;
+  document.getElementById('pbSeek').value = ratio;
+  document.getElementById('pbVol').value = Math.round((p.volume ?? 0.85) * 100);
+  document.getElementById('btnShuffle').classList.toggle('on', !!p.shuffle);
+  const rep = document.getElementById('btnRepeat');
+  rep.classList.toggle('on', (p.repeat || 0) > 0);
+  rep.textContent = p.repeat === 2 ? '1' : '\u21BB';
+
+  const art = document.getElementById('pbArt');
+  if (p.cover_data_url) {
+    art.innerHTML = `<img src="${p.cover_data_url}" alt="">`;
+  } else {
+    art.innerHTML = `<span style="font-size:20px;">&#9835;</span>`;
+  }
+
+  if (prevIdx !== p.current_index || prevStatus !== p.status) renderTracks();
+}
+
+function seekTrack(val) {
+  const dur = app.player?.duration_ms || 0;
+  if (dur > 0) ipc('player_seek', { ms: Math.round((val / 1000) * dur) });
+}
+function toggleShuffle() { ipc('player_shuffle', { on: !app.player?.shuffle }); }
+function cycleRepeat() { ipc('player_repeat', { mode: ((app.player?.repeat || 0) + 1) % 3 }); }
+function copyLog() {
+  navigator.clipboard?.writeText(document.getElementById('logBox').textContent || '');
+  showToast('Log copied to clipboard');
+}
+
+// Live Web Audio preview of Freedom's procedural analog FM tune-in FX
+function previewFmFx() {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const sr = ctx.sampleRate;
+  const len = Math.floor(sr * 0.22);
+  const buf = ctx.createBuffer(1, len, sr);
+  const ch = buf.getChannelData(0);
+  const db = parseFloat(document.getElementById('cfgTuningStaticDb').value || -18);
+  const gain = Math.pow(10, db / 20);
+  let lp = 0, hp = 0;
+  for (let i = 0; i < len; i++) {
+    const n = Math.random() * 2 - 1;
+    lp += 0.35 * (n - lp);
+    hp += 0.04 * (lp - hp);
+    const hiss = (lp - hp) * 1.45;
+    const t = i / len;
+    const atk = Math.min(1, i / (sr * 0.01));
+    const dec = 0.5 * (1 + Math.cos(Math.PI * t));
+    let s = hiss * atk * dec;
+    const clickLen = sr * 0.012;
+    if (i < clickLen) {
+      const ct = i / clickLen;
+      s += Math.sin(2 * Math.PI * 1650 * (i / sr)) * (1 - ct) * (1 - ct) * 0.75;
+    }
+    ch[i] = Math.max(-1, Math.min(1, s * gain * 1.4));
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(ctx.destination);
+  src.start();
+  showToast(`Playing FM FX preview (${db.toFixed(1)} dB)`);
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+}
+
+window.__freedomEvent = (type, payload) => {
+  if (type === 'init') {
+    app.defaultLogo = payload.defaultLogo || '';
+    ['tbLogo','sideLogo','heroLogo'].forEach(id => { document.getElementById(id).src = app.defaultLogo; });
+    document.getElementById('verBadge').textContent = 'v' + (payload.version || '0.1.0');
+    app.state = payload.state || {};
+    document.getElementById('modsDirLabel').textContent = app.state.mods_dir || 'Not set';
+    document.getElementById('musicDirLabel').textContent = app.state.music_dir || 'None selected yet';
+    document.getElementById('emuExeLabel').textContent = app.state.emulator_exe || 'Not set';
+    app.tracks = payload.tracks || [];
+    document.getElementById('statSongs').textContent = `${app.tracks.length} track${app.tracks.length === 1 ? '' : 's'}`;
+    document.getElementById('statSongsSub').textContent = app.state.music_dir ? app.state.music_dir.split(/[\\/]/).pop() : 'No folder linked';
+    applyConfigToUi(payload.config);
+    applyStatus(payload.status);
+    applyPlayer(payload.player);
+    renderTracks();
+    document.getElementById('logBox').textContent = payload.log || '';
+  } else if (type === 'config') {
+    applyConfigToUi(payload);
+  } else if (type === 'status') {
+    applyStatus(payload);
+  } else if (type === 'state') {
+    app.state = payload;
+    document.getElementById('emuExeLabel').textContent = payload.emulator_exe || 'Not set';
+  } else if (type === 'tracks') {
+    app.tracks = payload || [];
+    document.getElementById('statSongs').textContent = `${app.tracks.length} track${app.tracks.length === 1 ? '' : 's'}`;
+    renderTracks();
+  } else if (type === 'player') {
+    applyPlayer(payload);
+  } else if (type === 'log') {
+    document.getElementById('logBox').textContent = payload || '';
+  } else if (type === 'toast') {
+    showToast(payload.msg, payload.kind);
+  }
+};
+
+window.addEventListener('DOMContentLoaded', () => ipc('init'));
+</script>
+</body>
+</html>
