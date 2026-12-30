@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
-use tao::window::WindowBuilder;
+use tao::window::{Icon, WindowBuilder};
 use wry::WebViewBuilder;
 
 #[cfg(target_os = "windows")]
@@ -75,14 +75,27 @@ struct AppCtx {
     player: PlayerHandle,
 }
 
+fn load_window_icon() -> Option<Icon> {
+    let decoder = png::Decoder::new(std::io::Cursor::new(LOGO_PNG));
+    let mut reader = decoder.read_info().ok()?;
+    let mut buf = vec![0u8; reader.output_buffer_size()];
+    let info = reader.next_frame(&mut buf).ok()?;
+    if info.color_type != png::ColorType::Rgba {
+        return None;
+    }
+    buf.truncate(info.buffer_size());
+    Icon::from_rgba(buf, info.width, info.height).ok()
+}
+
 fn default_logo_data_url() -> String {
     let b64 = base64::engine::general_purpose::STANDARD.encode(LOGO_PNG);
     format!("data:image/png;base64,{b64}")
 }
 
 fn emit_js(webview: &wry::WebView, event: &str, payload: Value) {
+    let ev = serde_json::to_string(event).unwrap_or_else(|_| "\"\"".into());
     let json = serde_json::to_string(&payload).unwrap_or_else(|_| "{}".into());
-    let script = format!("window.__freedomEvent && window.__freedomEvent({event:?}, {json});");
+    let script = format!("window.__freedomEvent && window.__freedomEvent({ev}, {json});");
     let _ = webview.evaluate_script(&script);
 }
 
@@ -100,7 +113,6 @@ fn push_init_state(webview: &wry::WebView, ctx: &AppCtx) {
             "tracks": ctx.tracks,
             "player": snap,
             "log": log_text,
-            "defaultLogo": default_logo_data_url(),
             "version": env!("CARGO_PKG_VERSION"),
         }),
     );
@@ -160,23 +172,28 @@ fn main() {
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let proxy = event_loop.create_proxy();
 
-    let window = WindowBuilder::new()
+    let mut win_builder = WindowBuilder::new()
         .with_title("Freedom Launcher")
         .with_decorations(false)
         .with_inner_size(LogicalSize::new(1180.0, 760.0))
         .with_min_inner_size(LogicalSize::new(960.0, 640.0))
-        .with_resizable(true)
-        .build(&event_loop)
-        .expect("Failed to create window");
+        .with_resizable(true);
+    if let Some(icon) = load_window_icon() {
+        win_builder = win_builder.with_window_icon(Some(icon));
+    }
+    let window = win_builder.build(&event_loop).expect("Failed to create window");
 
     #[cfg(target_os = "windows")]
     let mut smtc = SmtcBridge::new(window.hwnd() as *mut core::ffi::c_void, player.clone());
     #[cfg(not(target_os = "windows"))]
     let mut smtc = SmtcBridge::new(std::ptr::null_mut(), player.clone());
 
+    let logo_url = default_logo_data_url();
+    let html = INDEX_HTML.replace("__FREEDOM_LOGO__", &logo_url);
+
     let ipc_proxy = proxy.clone();
     let webview = WebViewBuilder::new()
-        .with_html(INDEX_HTML)
+        .with_html(html)
         .with_devtools(cfg!(debug_assertions))
         .with_ipc_handler(move |req| {
             let _ = ipc_proxy.send_event(UserEvent::Ipc(req.body().to_string()));
@@ -193,10 +210,17 @@ fn main() {
         }
     });
 
+    let mut init_sent = false;
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
         match event {
             Event::UserEvent(UserEvent::Tick) => {
+                if !init_sent {
+                    if let Ok(g) = ctx.lock() {
+                        push_init_state(&webview, &g);
+                        init_sent = true;
+                    }
+                }
                 let snap = player.snapshot();
                 smtc.update(&snap);
                 emit_js(&webview, "player", json!(snap));
@@ -209,6 +233,7 @@ fn main() {
                     IpcCmd::Init => {
                         if let Ok(g) = ctx.lock() {
                             push_init_state(&webview, &g);
+                            init_sent = true;
                         }
                     }
                     IpcCmd::WinMinimize => window.set_minimized(true),

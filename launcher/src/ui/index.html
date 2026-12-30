@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Freedom Launcher</title>
+<link rel="icon" type="image/png" href="__FREEDOM_LOGO__">
 <style>
   :root {
     --bg: #080410;
@@ -450,7 +451,7 @@
   <!-- Titlebar -->
   <div class="titlebar" id="titlebar">
     <div class="tb-left">
-      <img id="tbLogo" alt="">
+      <img id="tbLogo" src="__FREEDOM_LOGO__" alt="Freedom">
       <span>FREEDOM LAUNCHER</span>
       <span class="tb-badge" id="verBadge">v0.1.0</span>
     </div>
@@ -465,7 +466,7 @@
     <!-- Sidebar -->
     <aside class="sidebar">
       <div class="brand-lockup">
-        <div class="logo-halo"><img id="sideLogo" alt="Freedom"></div>
+        <div class="logo-halo"><img id="sideLogo" src="__FREEDOM_LOGO__" alt="Freedom"></div>
         <div>
           <div class="brand-title">FREEDOM</div>
           <div class="brand-sub">Custom Radio Hub</div>
@@ -502,7 +503,7 @@
               <button class="btn" onclick="ipc('launch_melo')">&#9836; Open Melo</button>
             </div>
           </div>
-          <div class="hero-eagle"><img id="heroLogo" alt="Freedom Emblem"></div>
+          <div class="hero-eagle"><img id="heroLogo" src="__FREEDOM_LOGO__" alt="Freedom Emblem"></div>
         </div>
 
         <div class="grid-4">
@@ -593,7 +594,7 @@
 
         <div class="grid-2">
           <div class="card wheel-preview">
-            <div class="wheel-disc"><img id="previewLogo" alt="Station Icon"></div>
+            <div class="wheel-disc"><img id="previewLogo" src="__FREEDOM_LOGO__" alt="Station Icon"></div>
             <div class="wheel-name" id="previewName">Freedom</div>
             <div class="wheel-sub">Live Radio Wheel Preview</div>
           </div>
@@ -799,16 +800,22 @@
 
 <script>
 let app = {
+  initialized: false,
   state: {},
   config: {},
   status: {},
   tracks: [],
   player: {},
-  defaultLogo: ''
+  defaultLogo: '__FREEDOM_LOGO__'
 };
 
 function ipc(cmd, extra = {}) {
-  window.ipc.postMessage(JSON.stringify({ cmd, ...extra }));
+  const msg = JSON.stringify({ cmd, ...extra });
+  if (window.ipc && typeof window.ipc.postMessage === 'function') {
+    window.ipc.postMessage(msg);
+  } else if (window.chrome && window.chrome.webview && typeof window.chrome.webview.postMessage === 'function') {
+    window.chrome.webview.postMessage(msg);
+  }
 }
 function openUrl(url) { ipc('open_url', { url }); }
 
@@ -1095,43 +1102,60 @@ function escapeHtml(s) {
 }
 
 window.__freedomEvent = (type, payload) => {
-  if (type === 'init') {
-    app.defaultLogo = payload.defaultLogo || '';
-    ['tbLogo','sideLogo','heroLogo'].forEach(id => { document.getElementById(id).src = app.defaultLogo; });
-    document.getElementById('verBadge').textContent = 'v' + (payload.version || '0.1.0');
-    app.state = payload.state || {};
-    document.getElementById('modsDirLabel').textContent = app.state.mods_dir || 'Not set';
-    document.getElementById('musicDirLabel').textContent = app.state.music_dir || 'None selected yet';
-    document.getElementById('emuExeLabel').textContent = app.state.emulator_exe || 'Not set';
-    app.tracks = payload.tracks || [];
-    document.getElementById('statSongs').textContent = `${app.tracks.length} track${app.tracks.length === 1 ? '' : 's'}`;
-    document.getElementById('statSongsSub').textContent = app.state.music_dir ? app.state.music_dir.split(/[\\/]/).pop() : 'No folder linked';
-    applyConfigToUi(payload.config);
-    applyStatus(payload.status);
-    applyPlayer(payload.player);
-    renderTracks();
-    document.getElementById('logBox').textContent = payload.log || '';
-  } else if (type === 'config') {
-    applyConfigToUi(payload);
-  } else if (type === 'status') {
-    applyStatus(payload);
-  } else if (type === 'state') {
-    app.state = payload;
-    document.getElementById('emuExeLabel').textContent = payload.emulator_exe || 'Not set';
-  } else if (type === 'tracks') {
-    app.tracks = payload || [];
-    document.getElementById('statSongs').textContent = `${app.tracks.length} track${app.tracks.length === 1 ? '' : 's'}`;
-    renderTracks();
-  } else if (type === 'player') {
-    applyPlayer(payload);
-  } else if (type === 'log') {
-    document.getElementById('logBox').textContent = payload || '';
-  } else if (type === 'toast') {
-    showToast(payload.msg, payload.kind);
+  try {
+    if (type === 'init') {
+      app.initialized = true;
+      if (payload.defaultLogo) app.defaultLogo = payload.defaultLogo;
+      if (app.defaultLogo) {
+        ['tbLogo','sideLogo','heroLogo'].forEach(id => { document.getElementById(id).src = app.defaultLogo; });
+      }
+      document.getElementById('verBadge').textContent = 'v' + (payload.version || '0.1.0');
+      app.state = payload.state || {};
+      document.getElementById('modsDirLabel').textContent = app.state.mods_dir || 'Not set';
+      document.getElementById('musicDirLabel').textContent = app.state.music_dir || 'None selected yet';
+      document.getElementById('emuExeLabel').textContent = app.state.emulator_exe || 'Not set';
+      app.tracks = payload.tracks || [];
+      document.getElementById('statSongs').textContent = `${app.tracks.length} track${app.tracks.length === 1 ? '' : 's'}`;
+      document.getElementById('statSongsSub').textContent = app.state.music_dir ? app.state.music_dir.split(/[\\/]/).pop() : 'No folder linked';
+      applyConfigToUi(payload.config);
+      applyStatus(payload.status);
+      applyPlayer(payload.player);
+      renderTracks();
+      document.getElementById('logBox').textContent = payload.log || '';
+    } else if (type === 'config') {
+      applyConfigToUi(payload);
+    } else if (type === 'status') {
+      applyStatus(payload);
+    } else if (type === 'state') {
+      app.state = payload;
+      document.getElementById('emuExeLabel').textContent = payload.emulator_exe || 'Not set';
+    } else if (type === 'tracks') {
+      app.tracks = payload || [];
+      document.getElementById('statSongs').textContent = `${app.tracks.length} track${app.tracks.length === 1 ? '' : 's'}`;
+      renderTracks();
+    } else if (type === 'player') {
+      applyPlayer(payload);
+    } else if (type === 'log') {
+      document.getElementById('logBox').textContent = payload || '';
+    } else if (type === 'toast') {
+      showToast(payload.msg, payload.kind);
+    }
+  } catch (err) {
+    console.error('freedomEvent error:', err);
   }
 };
 
-window.addEventListener('DOMContentLoaded', () => ipc('init'));
+// Retry init until WebView2 IPC finishes wiring up so Plugin Status never stays stuck.
+let initTries = 0;
+function requestInit() {
+  if (app.initialized || initTries >= 30) return;
+  initTries++;
+  ipc('init');
+  setTimeout(requestInit, 150);
+}
+window.addEventListener('DOMContentLoaded', requestInit);
+window.addEventListener('load', requestInit);
+requestInit();
 </script>
 </body>
 </html>
