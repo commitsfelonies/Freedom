@@ -40,11 +40,19 @@ Other radio mods lock you to **one** streaming app with **one** fixed name and *
 * **Analog FM tune-in FX** — Synthesizes a subtle dial click and soft band-limited FM static swoosh (~220 ms) right into the audio stream when you tune onto the station (zero external sound files; adjustable with `tuning_static` / `tuning_static_db`).
 * **Real in-game audio** — Captures your player's audio via Windows WASAPI process loopback and injects it into the wave player with full in-game acoustics, distance attenuation, and radio volume.
 * **Loudness matched** — Compensates for carrier track headroom and runs live ITU-R BS.1770 loudness metering.
-* **Follows the radio** — Tune in and playback starts; tune away or switch off and it pauses (or continues unheard with `continuous_playback = true`).
+* **Follows the radio** — Tune in and playback starts; turn the radio off or switch stations and playback pauses immediately, resuming from the exact spot (keeps grace bridging only for brief wave-player hiccups while the radio stays on; override with `continuous_playback = true`).
 * **Live song info &amp; cover art** — Shows live title/artist from Windows SMTC, and optionally swaps the icon for the current track's album cover (`album_art = true`).
 * **Beat-synced animations** — Measures real tempo via FFT onset detection to drive the in-game beat clock.
 * **Controller skip** — Hold d-pad left (radio wheel) and press B / X (Circle / Square on PlayStation controllers) to skip tracks.
 * **Single file + self-updating** — One `freedom.asi` file with SHA-256-verified GitHub Release updates.
+
+## Freedom Launcher (Unstable Preview)
+
+An optional Windows companion app (`freedom-launcher.exe`) built with Rust + WebView2 (`tao` / `wry`) is included in the repository under `launcher/` (currently an **unstable preview** while open issues are worked through):
+
+* **Built-in local music player (*Your Own Songs*)** — Link any folder of `.mp3`, `.flac`, `.wav`, `.m4a`, `.aac`, or `.ogg` files and play them directly via `rodio`, `lofty` metadata/art extraction, and `souvlaki` Windows SMTC integration (`player = "freedom"`, `player_exe = "freedom-launcher.exe"`).
+* **Multi-runtime auto-detection & install** — Detects `mods\` folders for **Suspect** (including `home.txt` & legacy `VIctorySuspect`), **Larp More Better**, **VODKA Continued**, **Darner**, and **VIctory**, installing `freedom.asi` to all detected runtimes in one click (with self-copy protection).
+* **Station Brand & Settings UI** — Edit `freedom.toml`, pick a custom `icon.png` / `icon.jpg` / `icon.bmp`, preview the procedural FM tune-in FX via Web Audio, and inspect live `freedom.log` output.
 
 ## Requirements
 
@@ -134,6 +142,13 @@ Requires Rust (MSVC toolchain) on Windows. `asi/rust-toolchain.toml` pins the co
 cd asi
 cargo build --release --locked
 cargo test --release --locked
+```
+
+To build the companion launcher:
+
+```powershell
+cd launcher
+cargo build --release
 ```
 
 ## Credits
