@@ -1,6 +1,6 @@
 [package]
 name = "freedom-launcher"
-version = "0.1.0"
+version = "0.3.0"
 edition = "2021"
 description = "Freedom Launcher — Vice City-inspired companion launcher & built-in local music player for the Freedom custom radio mod"
 license = "MIT"
