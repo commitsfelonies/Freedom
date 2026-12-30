@@ -284,6 +284,11 @@ fn own_alive(at_ms: u64, prev_ms: u64, now_ms: u64) -> bool {
 }
 /// The game playing our station counts: it is the player's own radio, or world_radios lets any radio count.
 fn game_counts(plays: bool, own: bool, world: bool) -> bool { plays && (own || world) }
+/// Whether to keep the player running silently during a short gap instead of pausing right away.
+/// Turning the radio off (!on && !plays) or switching stations (other) pauses immediately (unless continuous_playback is on).
+fn should_grace(inj: bool, session: bool, closing: bool, want: bool, ours_playing: bool, continuous: bool, left_by_user: bool, within_grace: bool) -> bool {
+    inj && session && !closing && !want && ours_playing && (continuous || (!left_by_user && within_grace))
+}
 
 fn uptime_ms() -> u64 {
     static T0: OnceLock<Instant> = OnceLock::new();
@@ -396,10 +401,15 @@ impl Link {
         if want { self.left_at = None; } else if self.ours_playing && self.left_at.is_none() { self.left_at = Some(Instant::now()); }
         // just left our station: Melo plays on, lowered (only through the game; without the hook it would be heard)
         let grace_len = if self.was_playing && !self.pause_on_start { HANDBACK_GRACE } else { GRACE };
+        // Only bridge brief wave-player gaps while the radio is still on; turning the radio off or switching
+        // stations pauses immediately so the song resumes from the exact spot instead of advancing during grace.
+        let left_by_user = (!on && !plays) || other;
         // continuous_playback: the grace never ends (only a capture that can no longer feed the game, !inj, ends it)
-        let grace = inj && self.session && !crate::close::closing() && !want && self.ours_playing
-            && (self.continuous || self.left_at.map(|t| t.elapsed() < grace_len).unwrap_or(false));
-        if want && !self.last_want { crate::fx::trigger(); }
+        let within_grace = self.left_at.map(|t| t.elapsed() < grace_len).unwrap_or(false);
+        let grace = should_grace(inj, self.session, crate::close::closing(), want, self.ours_playing,
+                                 self.continuous, left_by_user, within_grace);
+        // Play tune-in FX only when the player's own radio turns onto our station (not on wave-player hiccups).
+        if want && !self.last_want && by_radio { crate::fx::trigger(); }
         self.last_want = want;
         // item 3: Melo through the game while our station plays (lowers / restores Melo's own output)
         // hand_back as it will be once this tick has looked at Melo (below): a new take decides it from the last look
@@ -978,6 +988,20 @@ mod tests {
         // Melo's own list is never split
         assert_eq!(song_text("Song", "x", Some(&v(&["Tyler, The Creator", "Yeat"]))).1, "Tyler, The Creator & Yeat");
     }
+    #[test]
+    fn radio_off_or_switched_pauses_immediately() {
+        // Explicit radio off or tuned away: never hold in grace (resumes from exact spot)
+        assert!(!should_grace(true, true, false, false, true, false, true, true));
+        // Brief wave-player hiccup while radio is still ON: bridge with grace
+        assert!(should_grace(true, true, false, false, true, false, false, true));
+        // Grace expired: pause
+        assert!(!should_grace(true, true, false, false, true, false, false, false));
+        // continuous_playback overrides user switch
+        assert!(should_grace(true, true, false, false, true, true, true, false));
+        // Closing game window: always pause immediately
+        assert!(!should_grace(true, true, true, false, true, true, false, true));
+    }
+
     #[test]
     fn credited_once() {
         let add = |a: &[&str], feats: &[&str], whole: bool| { let mut a = v(a); add_features(&mut a, v(feats), whole); a };
