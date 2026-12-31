@@ -129,6 +129,10 @@ body{background:linear-gradient(transparent 56%,#ff4f8b55 56.2%,#ffb45422 56.5%,
 .seg .mode-card.selected{background:#f5f0e8;color:#17102a}
 .big{margin-top:12px;height:68px;border:0;border-radius:34px;background:linear-gradient(#fff,#f3dfe4);color:#17102a;font:700 22px var(--display);cursor:pointer;box-shadow:0 6px 34px #ff4f8b55}
 .big:hover{filter:brightness(1.06);box-shadow:0 6px 44px #ff4f8b99}
+.notice-banner{position:relative;margin-top:14px;padding:14px 40px 14px 16px;border-radius:10px;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--amber);font-size:12.5px;line-height:1.5;color:var(--muted)}
+.notice-banner strong{color:var(--text)}
+.notice-close{position:absolute;top:8px;right:8px;width:26px;height:26px;border:0;border-radius:6px;background:none;color:var(--muted);cursor:pointer;font-size:13px;display:grid;place-items:center}
+.notice-close:hover{background:var(--line);color:var(--text)}
 @media(max-width:900px){.stage{grid-template-columns:1fr}.emblem{display:none}}
 </style>
 </head>
@@ -220,7 +224,7 @@ body{background:linear-gradient(transparent 56%,#ff4f8b55 56.2%,#ffb45422 56.5%,
             <button class="btn btn-primary" onclick="selectMode('freedom','freedom-launcher.exe')">&#9733; Use for In-Game Radio</button>
             <button class="btn" onclick="sendIpc('pick_music_dir')">&#128193; Link Folder</button>
             <button class="btn btn-cyan" id="btnAddMusicFile" onclick="sendIpc('pick_music_files')">&#9835; Add File</button>
-            <button class="btn" id="btnHeadlessPlayer" onclick="sendIpc('switch_to_headless_player')" title="Close launcher UI and keep local playback running with minimal RAM/CPU">&#9889; Low-RAM Headless Mode</button>
+            <button class="btn" id="btnHeadlessPlayer" onclick="sendIpc('switch_to_headless_player')" title="Only applies to Your Own Songs (built-in local player). Does not apply to Spotify Desktop, Apple Music, or Melo Desktop - just close the launcher for those players.">&#9889; Low-RAM Headless Mode</button>
           </div>
         </div>
 
@@ -242,6 +246,11 @@ body{background:linear-gradient(transparent 56%,#ff4f8b55 56.2%,#ffb45422 56.5%,
 
         <div class="card">
           <div class="track-list" id="trackList"></div>
+        </div>
+
+        <div class="notice-banner" id="headlessNotice">
+          <button class="notice-close" id="btnCloseHeadlessNotice" onclick="dismissHeadlessNotice()" title="Dismiss" aria-label="Dismiss notice">&#10005;</button>
+          <strong>Note:</strong> <strong>Low-RAM Headless Mode</strong> only applies to <strong>Your Own Songs</strong> (the built-in local player). It does not apply to <strong>Spotify Desktop</strong>, <strong>Apple Music</strong>, or <strong>Melo Desktop</strong> &mdash; for those players, you can simply close Freedom Launcher and <code>freedom.asi</code> keeps running standalone.
         </div>
       </section>
 
@@ -856,6 +865,19 @@ function seekTrack(val) {
   const dur = app.player?.duration_ms || 0;
   if (dur > 0) sendIpc('player_seek', { ms: Math.round((val / 1000) * dur) });
 }
+function dismissHeadlessNotice() {
+  const el = document.getElementById('headlessNotice');
+  if (el) el.style.display = 'none';
+  try { localStorage.setItem('freedom_hide_headless_note', '1'); } catch {}
+}
+(function initHeadlessNotice() {
+  try {
+    if (localStorage.getItem('freedom_hide_headless_note') === '1') {
+      const el = document.getElementById('headlessNotice');
+      if (el) el.style.display = 'none';
+    }
+  } catch {}
+})();
 function toggleShuffle() { sendIpc('player_shuffle', { on: !app.player?.shuffle }); }
 function cycleRepeat() { sendIpc('player_repeat', { mode: ((app.player?.repeat || 0) + 1) % 3 }); }
 function copyLog() {
