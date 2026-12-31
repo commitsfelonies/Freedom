@@ -103,25 +103,52 @@ input[type=range]{width:100%;accent-color:var(--pink);cursor:pointer}
 body.paused *{animation-play-state:paused!important}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
-/* floating rail + glass deck */
-body{background:linear-gradient(transparent 56%,#ff4f8b55 56.2%,#ffb45422 56.5%,transparent 70%),radial-gradient(ellipse at 28% 56%,#5a2468,#17102a 55%,#0d0819)}
+/* floating rail + opaque glass deck + animated Overview stage */
+body{background:#17102a;transition:background .3s ease}
+#flagCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:0;display:none}
+#flagVignette{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0;display:none;background:radial-gradient(ellipse at 32% 52%,rgba(23,16,42,0.18) 0%,rgba(13,8,25,0.68) 72%,rgba(10,6,20,0.92) 100%)}
+body.tab-home #flagCanvas{display:block;opacity:0.55}
+body.tab-home #flagVignette{display:block;opacity:1}
+.shell{position:relative;z-index:2;display:flex;flex-direction:column;height:100%}
 .titlebar,.sidebar{background:none}
+body:not(.tab-home) .titlebar{background:var(--side)}
+body:not(.tab-home) .sidebar{background:var(--side)}
 .sidebar{width:92px;align-items:center;justify-content:center;padding:12px;overflow:visible}
 .brand-lockup{display:none}
-.nav-wrap{width:58px;padding:8px;border-radius:30px;background:#ffffff0d;border:1px solid #ffffff2e}
+.nav-wrap{width:58px;padding:8px;border-radius:30px;background:#18112b;border:1px solid #3a2e5c}
 .nav-pill{top:8px;left:8px;right:8px;border-radius:21px;background:#f5f0e8;box-shadow:0 0 20px #ffb45466}
 .nav-btn{padding:0;display:grid;place-items:center}
 .nav-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
 .nav-btn.active,.nav-btn.active:hover{color:#17102a}
 .sidebar-bottom{margin-top:14px;padding:0}
-.update-trigger{width:44px;height:44px;border-radius:50%;justify-content:center;padding:0;gap:3px}
+.update-trigger{width:44px;height:44px;border-radius:50%;justify-content:center;padding:0;gap:3px;background:#18112b}
 .update-trigger .u-left span+span{display:none}
 .player-bar{left:92px}
-.card,.deck{background:#ffffff0d;border:1px solid #ffffff24}
+.card{background:#1d1534;border:1px solid #382b58}
+.deck{background:#1a1230;border:1px solid #3d3062;box-shadow:0 24px 60px rgba(0,0,0,0.65)}
 #page-home.active{display:grid;min-height:100%;align-items:center}
 .stage{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:28px;align-items:center}
-.emblem img{display:block;width:min(100%,460px);margin:auto;filter:drop-shadow(0 0 50px #ff4f8b80)}
-.deck{display:flex;flex-direction:column;gap:14px;padding:30px;border-radius:30px;box-shadow:inset 0 1px 8px #ffffff1f,0 24px 60px #0007}
+.emblem{perspective:900px}
+.emblem img{display:block;width:min(100%,440px);margin:auto;filter:drop-shadow(0 0 42px #ff4f8b80);transform-style:preserve-3d;will-change:transform}
+body.tab-home:not(.paused) .emblem img{animation:eagleLook180 3.2s cubic-bezier(.45,.05,.25,1) infinite}
+@keyframes eagleLook180{
+  0%{transform:rotateY(0deg) translateX(0)}
+  12%{transform:rotateY(-38deg) translateX(-10px)}
+  34%{transform:rotateY(-38deg) translateX(-10px)}
+  48%{transform:rotateY(0deg) translateX(0)}
+  62%{transform:rotateY(38deg) translateX(10px)}
+  84%{transform:rotateY(38deg) translateX(10px)}
+  100%{transform:rotateY(0deg) translateX(0)}
+}
+/* Startup Welcome Intro Overlay */
+.intro-screen{position:fixed;inset:0;z-index:120;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(ellipse at center,#2c1646 0%,#120c22 65%,#0a0614 100%);cursor:pointer;transition:opacity .45s ease,visibility .45s ease}
+.intro-screen.hidden{opacity:0;visibility:hidden;pointer-events:none}
+.intro-logo{width:168px;height:168px;object-fit:contain;filter:drop-shadow(0 0 36px rgba(255,79,139,0.65));animation:introPop .8s var(--ease) both}
+.intro-title{font:700 44px var(--display);letter-spacing:4px;background:linear-gradient(90deg,#fff,#ffb454,#ff4f8b);-webkit-background-clip:text;color:transparent;animation:introPop .9s .08s var(--ease) both}
+.intro-sub{font-size:13px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);animation:introPop .9s .16s var(--ease) both}
+.intro-hint{position:absolute;bottom:26px;font-size:11.5px;color:#7f739a}
+@keyframes introPop{from{opacity:0;transform:scale(.9) translateY(10px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.deck{display:flex;flex-direction:column;gap:14px;padding:30px;border-radius:30px}
 .station-name{font-size:46px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid #ffffff30;padding-bottom:14px}
 .deck .hero{margin:0;padding:0;border:0;gap:8px}.deck .hero h2{font-size:16px}
 .seg{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;padding:5px;border-radius:14px;background:#0006}
@@ -156,7 +183,18 @@ body{background:linear-gradient(transparent 56%,#ff4f8b55 56.2%,#ffb45422 56.5%,
 @media(max-width:900px){.stage{grid-template-columns:1fr}.emblem{display:none}}
 </style>
 </head>
-<body>
+<body class="tab-home">
+<canvas id="flagCanvas" width="480" height="270" aria-hidden="true"></canvas>
+<div id="flagVignette" aria-hidden="true"></div>
+
+<!-- Startup Welcome Intro Overlay -->
+<div class="intro-screen" id="introScreen" onclick="finishIntro()">
+  <img class="intro-logo" id="introLogo" src="__FREEDOM_LOGO__" alt="Freedom">
+  <div class="intro-title">FREEDOM</div>
+  <div class="intro-sub">Custom Radio Hub</div>
+  <div class="intro-hint">Click anywhere to continue</div>
+</div>
+
 <div class="bg-scene">
   <div class="orb o1"></div>
   <div class="orb o2"></div>
@@ -703,6 +741,7 @@ function syncPauseState() {
     glow.style.opacity = '0';
     ring.style.opacity = '0';
   }
+  if (typeof syncFlagAnim === 'function') syncFlagAnim();
 }
 document.addEventListener('visibilitychange', syncPauseState);
 window.addEventListener('blur', syncPauseState);
@@ -734,6 +773,8 @@ navBtns.forEach((btn, idx) => {
     document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
     document.getElementById('page-' + btn.dataset.tab).classList.add('active');
     app.activeTab = btn.dataset.tab;
+    document.body.classList.toggle('tab-home', btn.dataset.tab === 'home');
+    if (typeof syncFlagAnim === 'function') syncFlagAnim();
     updatePlayerBarVisibility();
     document.getElementById('mainScroll').scrollTop = 0;
     if (btn.dataset.tab === 'setup') sendIpc('refresh_log');
@@ -1115,7 +1156,7 @@ window.__freedomEvent = (type, payload) => {
       app.initialized = true;
       if (payload.defaultLogo) app.defaultLogo = payload.defaultLogo;
       if (app.defaultLogo) {
-        ['tbLogo','sideLogo','heroLogo'].forEach(id => { document.getElementById(id).src = app.defaultLogo; });
+        ['tbLogo','sideLogo','heroLogo','introLogo'].forEach(id => { const el = document.getElementById(id); if (el) el.src = app.defaultLogo; });
       }
       document.getElementById('verBadge').textContent = 'v' + (payload.version || '0.1.0');
       app.state = payload.state || {};
@@ -1137,10 +1178,7 @@ window.__freedomEvent = (type, payload) => {
       renderTracks();
       document.getElementById('logBox').textContent = payload.log || '';
       refreshOnboardingView();
-      if (!app.state.onboarding_done && !app.obCheckedOnInit) {
-        app.obCheckedOnInit = true;
-        openOnboarding(false);
-      }
+      maybeOpenOnboardingAfterIntro();
     } else if (type === 'config') {
       applyConfigToUi(payload);
       refreshOnboardingView();
@@ -1268,6 +1306,114 @@ function finishOnboarding() {
   closeOnboarding();
   document.querySelector('.nav-btn[data-tab="home"]')?.click();
 }
+
+// Startup intro + slow-motion waving American flag canvas (runs ONLY on Overview when active)
+app.introDone = false;
+let introTimer = setTimeout(finishIntro, 1900);
+
+function finishIntro() {
+  if (app.introDone) return;
+  app.introDone = true;
+  clearTimeout(introTimer);
+  const el = document.getElementById('introScreen');
+  if (el) el.classList.add('hidden');
+  maybeOpenOnboardingAfterIntro();
+  syncFlagAnim();
+}
+
+function maybeOpenOnboardingAfterIntro() {
+  if (!app.initialized || !app.introDone || app.obCheckedOnInit) return;
+  app.obCheckedOnInit = true;
+  if (!app.state.onboarding_done) {
+    openOnboarding(false);
+  }
+}
+
+const flagCanvas = document.getElementById('flagCanvas');
+const flagCtx = flagCanvas ? flagCanvas.getContext('2d') : null;
+const flagOff = document.createElement('canvas');
+flagOff.width = 480;
+flagOff.height = 270;
+let flagBuilt = false;
+let flagRaf = 0;
+let flagLastFrame = 0;
+let flagPhase = 0;
+
+function buildBaseFlag() {
+  if (flagBuilt) return;
+  flagBuilt = true;
+  const c = flagOff.getContext('2d');
+  const W = flagOff.width, H = flagOff.height;
+  const stripeH = H / 13;
+  for (let i = 0; i < 13; i++) {
+    c.fillStyle = (i % 2 === 0) ? '#b22234' : '#f0ece6';
+    c.fillRect(0, i * stripeH, W, Math.ceil(stripeH) + 1);
+  }
+  const cw = Math.round(W * 0.40);
+  const ch = Math.round(stripeH * 7);
+  c.fillStyle = '#1b2b5e';
+  c.fillRect(0, 0, cw, ch);
+  c.fillStyle = '#f5f2eb';
+  for (let row = 0; row < 9; row++) {
+    const cols = (row % 2 === 0) ? 6 : 5;
+    const xStart = (row % 2 === 0) ? cw / 12 : cw / 6;
+    const xStep = cw / 6;
+    const y = (row + 1) * (ch / 10);
+    for (let col = 0; col < cols; col++) {
+      const x = xStart + col * xStep;
+      c.beginPath();
+      c.arc(x, y, 2.3, 0, Math.PI * 2);
+      c.fill();
+    }
+  }
+}
+
+function drawFlagFrame(ts) {
+  flagRaf = 0;
+  if (!shouldAnimateFlag() || !flagCtx) return;
+  if (ts - flagLastFrame >= 33) { // ~30 FPS cap for low CPU/GPU usage
+    flagLastFrame = ts;
+    flagPhase += 0.022; // slow-motion cloth ripple
+    const W = flagCanvas.width, H = flagCanvas.height;
+    flagCtx.clearRect(0, 0, W, H);
+    const sliceW = 4;
+    for (let x = 0; x < W; x += sliceW) {
+      const norm = x / W;
+      const amp = 2.0 + norm * 11.0;
+      const yOff = Math.sin(norm * Math.PI * 2.6 - flagPhase) * amp
+                 + Math.sin(norm * Math.PI * 5.1 - flagPhase * 1.35) * (amp * 0.22);
+      const shade = Math.cos(norm * Math.PI * 2.6 - flagPhase);
+      flagCtx.drawImage(flagOff, x, 0, sliceW, H, x, yOff - 18, sliceW + 1, H + 36);
+      if (shade > 0) {
+        flagCtx.fillStyle = `rgba(255,255,255,${(shade * 0.065 * norm).toFixed(3)})`;
+      } else {
+        flagCtx.fillStyle = `rgba(10,6,20,${(-shade * 0.24 * norm).toFixed(3)})`;
+      }
+      flagCtx.fillRect(x, yOff - 18, sliceW + 1, H + 36);
+    }
+  }
+  flagRaf = requestAnimationFrame(drawFlagFrame);
+}
+
+function shouldAnimateFlag() {
+  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return app.activeTab === 'home' && !document.hidden && document.hasFocus() && !reduced;
+}
+
+function syncFlagAnim() {
+  if (shouldAnimateFlag()) {
+    buildBaseFlag();
+    if (!flagRaf) flagRaf = requestAnimationFrame(drawFlagFrame);
+  } else if (flagRaf) {
+    cancelAnimationFrame(flagRaf);
+    flagRaf = 0;
+  }
+}
+
+// Render one initial static flag frame behind the intro immediately so it's ready.
+buildBaseFlag();
+if (flagCtx) flagCtx.drawImage(flagOff, 0, 0);
+syncFlagAnim();
 
 // Retry init until WebView2 IPC finishes wiring up so Plugin Status never stays stuck.
 let initTries = 0;
