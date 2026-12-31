@@ -133,6 +133,26 @@ body{background:linear-gradient(transparent 56%,#ff4f8b55 56.2%,#ffb45422 56.5%,
 .notice-banner strong{color:var(--text)}
 .notice-close{position:absolute;top:8px;right:8px;width:26px;height:26px;border:0;border-radius:6px;background:none;color:var(--muted);cursor:pointer;font-size:13px;display:grid;place-items:center}
 .notice-close:hover{background:var(--line);color:var(--text)}
+/* 3-Step First-Run Onboarding Wizard */
+.ob-backdrop{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(10,6,20,0.88)}
+.ob-backdrop.open{display:flex}
+.ob-card{width:100%;max-width:560px;padding:28px;border-radius:20px;background:#1d1532;border:1px solid #ffffff2e;box-shadow:0 28px 72px rgba(0,0,0,0.65)}
+.ob-steps{display:flex;align-items:center;gap:8px;margin-bottom:20px}
+.ob-step-dot{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;border:1px solid var(--line);color:var(--muted);background:var(--side)}
+.ob-step-dot.active{background:var(--pink);border-color:var(--pink);color:#1c0712}
+.ob-step-dot.done{background:var(--ok);border-color:var(--ok);color:#0b2220}
+.ob-step-line{flex:1;height:2px;background:var(--line);border-radius:2px}
+.ob-step-line.done{background:var(--ok)}
+.ob-title{font:700 24px var(--display);margin-bottom:6px}
+.ob-sub{color:var(--muted);font-size:13px;margin-bottom:18px;line-height:1.5}
+.ob-choice-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px}
+.ob-choice{padding:16px;border-radius:12px;border:1px solid var(--line);background:var(--side);text-align:left;cursor:pointer;transition:border-color .18s,background .18s}
+.ob-choice:hover{border-color:var(--amber);background:var(--panel)}
+.ob-choice.selected{border-color:var(--pink);background:#2d1f48}
+.ob-choice strong{display:block;font-size:14.5px;margin-bottom:4px;color:var(--text)}
+.ob-choice span{display:block;font-size:12px;color:var(--muted);line-height:1.4}
+.ob-info{padding:14px;border-radius:10px;background:var(--side);border:1px solid var(--line);margin-bottom:16px;font-size:13px}
+.ob-actions{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:20px;flex-wrap:wrap}
 @media(max-width:900px){.stage{grid-template-columns:1fr}.emblem{display:none}}
 </style>
 </head>
@@ -402,6 +422,7 @@ body{background:linear-gradient(transparent 56%,#ff4f8b55 56.2%,#ffb45422 56.5%,
             <button class="btn btn-sm btn-cyan" onclick="sendIpc('pick_mods_dir')">&#128193; Change Folder</button>
             <button class="btn btn-sm" onclick="sendIpc('open_mods_dir')">Open Folder</button>
             <button class="btn btn-sm btn-primary" onclick="sendIpc('install_local_asi')">&#10515; Install freedom.asi</button>
+            <button class="btn btn-sm" id="btnRerunOnboarding" onclick="openOnboarding(true)">&#10022; Run Setup Wizard</button>
           </div>
           <div id="asiShaLabel" class="stat-sub" style="margin-top:10px;font-family:Consolas,monospace;">—</div>
           <div class="stat-sub" style="margin-top:6px;">Freedom Launcher only installs <code>freedom.asi</code> and never launches or modifies emulator executables. For <strong>Melo Desktop</strong>, <strong>Spotify Desktop</strong>, and <strong>Apple Music</strong>, you can close this launcher completely while playing &mdash; <code>freedom.asi</code> runs standalone.</div>
@@ -505,6 +526,105 @@ body{background:linear-gradient(transparent 56%,#ff4f8b55 56.2%,#ffb45422 56.5%,
       <button class="btn btn-sm btn-primary" id="btnUpdInstall" onclick="triggerUpdateInstall()" style="display:none;">&#10515; Download &amp; Install</button>
       <button class="btn btn-sm btn-cyan" id="btnUpdRestart" onclick="sendIpc('restart_launcher')" style="display:none;">&#8635; Restart Now</button>
       <button class="btn btn-sm" onclick="closeUpdateModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- 3-Step First-Run Onboarding Wizard -->
+<div class="ob-backdrop" id="onboardingModal">
+  <div class="ob-card">
+    <div class="ob-steps">
+      <div class="ob-step-dot active" id="obDot1">1</div>
+      <div class="ob-step-line" id="obLine1"></div>
+      <div class="ob-step-dot" id="obDot2">2</div>
+      <div class="ob-step-line" id="obLine2"></div>
+      <div class="ob-step-dot" id="obDot3">3</div>
+    </div>
+
+    <!-- Step 1: Auto-detect vs Manual -->
+    <div id="obStep1">
+      <div class="ob-title">Welcome to Freedom</div>
+      <div class="ob-sub">Let's set up your custom radio station in three quick steps. How would you like to locate your emulator or port's <code>mods</code> folder?</div>
+      <div class="ob-choice-grid">
+        <button class="ob-choice" id="obChoiceAuto" onclick="onboardingChoosePath('auto')">
+          <strong>Auto-detect for me</strong>
+          <span>Allow Freedom Launcher to scan your PC for supported emulators and ports automatically.</span>
+        </button>
+        <button class="ob-choice" id="obChoiceManual" onclick="onboardingChoosePath('manual')">
+          <strong>I'll choose manually</strong>
+          <span>Pick your own <code>mods</code> folder directly with the folder browser.</span>
+        </button>
+      </div>
+      <div class="ob-actions">
+        <button class="btn btn-sm" onclick="finishOnboarding()">Skip setup</button>
+        <span class="stat-sub">Step 1 of 3</span>
+      </div>
+    </div>
+
+    <!-- Step 2A: Auto-detect install -->
+    <div id="obStep2Auto" style="display:none;">
+      <div class="ob-title" id="obDetectedTitle">Detected Runtime</div>
+      <div class="ob-sub">Install <code>freedom.asi</code> (and a default <code>freedom.toml</code> if missing) into your detected <code>mods</code> folder.</div>
+      <div class="ob-info" id="obDetectedInfo">Scanning compatible emulators and ports...</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-primary" id="obBtnInstallAuto" onclick="sendIpc('install_local_asi')">&#10515; Install freedom.asi</button>
+        <button class="btn" onclick="onboardingChoosePath('manual')">Choose folder manually</button>
+      </div>
+      <div class="ob-actions">
+        <button class="btn btn-sm" onclick="setOnboardingStep(1)">&#8592; Back</button>
+        <button class="btn btn-cyan" onclick="setOnboardingStep(3)">Next &#8594;</button>
+      </div>
+    </div>
+
+    <!-- Step 2B: Manual install -->
+    <div id="obStep2Manual" style="display:none;">
+      <div class="ob-title">Select Your Mods Folder</div>
+      <div class="ob-sub">Browse to your emulator or port's <code>mods</code> folder, then install <code>freedom.asi</code> (and default config if missing).</div>
+      <div class="ob-info">
+        <div class="stat-label">Selected folder</div>
+        <div id="obManualPath" style="margin-top:4px;word-break:break-all;">Not selected yet</div>
+        <div id="obManualStatus" class="stat-sub" style="margin-top:6px;"></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-cyan" onclick="sendIpc('pick_mods_dir')">&#128193; Browse mods folder</button>
+        <button class="btn btn-primary" id="obBtnInstallManual" onclick="sendIpc('install_local_asi')">&#10515; Install freedom.asi</button>
+      </div>
+      <div class="ob-actions">
+        <button class="btn btn-sm" onclick="setOnboardingStep(1)">&#8592; Back</button>
+        <button class="btn btn-cyan" onclick="setOnboardingStep(3)">Next &#8594;</button>
+      </div>
+    </div>
+
+    <!-- Step 3: Audio Source (shared) -->
+    <div id="obStep3" style="display:none;">
+      <div class="ob-title">Choose Your Audio Source</div>
+      <div class="ob-sub">Pick where your in-game Freedom station pulls music from. You can switch anytime from Overview.</div>
+      <div class="ob-choice-grid">
+        <button class="ob-choice" id="obSrc-melo" onclick="obPickSource('melo','')">
+          <strong>Melo Desktop</strong>
+          <span>Recommended. Shared audio mode, ad-free local and library playback.</span>
+        </button>
+        <button class="ob-choice" id="obSrc-spotify" onclick="obPickSource('spotify','')">
+          <strong>Spotify Desktop</strong>
+          <span>Background app via Windows SMTC + WASAPI loopback.</span>
+        </button>
+        <button class="ob-choice" id="obSrc-applemusic" onclick="obPickSource('applemusic','')">
+          <strong>Apple Music</strong>
+          <span>Background desktop app via Windows SMTC + WASAPI loopback.</span>
+        </button>
+        <button class="ob-choice" id="obSrc-freedom" onclick="obPickSource('freedom','freedom-launcher.exe')">
+          <strong>Your Own Songs</strong>
+          <span>Built-in local player for your linked folder or individual MP3/FLAC files.</span>
+        </button>
+      </div>
+      <div id="obLocalActions" style="display:none;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <button class="btn btn-sm" onclick="sendIpc('pick_music_dir')">&#128193; Link Folder</button>
+        <button class="btn btn-sm btn-cyan" onclick="sendIpc('pick_music_files')">&#9835; Add File</button>
+      </div>
+      <div class="ob-actions">
+        <button class="btn btn-sm" onclick="setOnboardingStep(app.obPath==='manual'?'2m':'2a')">&#8592; Back</button>
+        <button class="btn btn-primary" id="btnFinishOnboarding" onclick="finishOnboarding()">Finish &#8594; Overview</button>
+      </div>
     </div>
   </div>
 </div>
@@ -1016,12 +1136,20 @@ window.__freedomEvent = (type, payload) => {
       applyPlayer(payload.player);
       renderTracks();
       document.getElementById('logBox').textContent = payload.log || '';
+      refreshOnboardingView();
+      if (!app.state.onboarding_done && !app.obCheckedOnInit) {
+        app.obCheckedOnInit = true;
+        openOnboarding(false);
+      }
     } else if (type === 'config') {
       applyConfigToUi(payload);
+      refreshOnboardingView();
     } else if (type === 'status') {
       applyStatus(payload);
+      refreshOnboardingView();
     } else if (type === 'state') {
       app.state = payload;
+      refreshOnboardingView();
       const emuExeEl = document.getElementById('emuExeLabel');
       if (emuExeEl) emuExeEl.textContent = payload.emulator_exe || 'Not set';
     } else if (type === 'tracks') {
@@ -1066,6 +1194,97 @@ requestInit();
 const baseApply=applyConfigToUi;
 applyConfigToUi=c=>{baseApply(c);if(!c)return;const b=document.getElementById('btnBig');
 b.hidden=!['freedom','melo'].includes(c.player);b.textContent=c.player==='freedom'?'Play / pause':'Open Melo';};
+
+// 3-Step First-Run Onboarding Wizard
+function openOnboarding(reset) {
+  if (reset) sendIpc('reset_onboarding');
+  app.obPath = app.obPath || 'auto';
+  const modal = document.getElementById('onboardingModal');
+  if (!modal) return;
+  modal.classList.add('open');
+  refreshOnboardingView();
+  setOnboardingStep(1);
+}
+function closeOnboarding() {
+  document.getElementById('onboardingModal')?.classList.remove('open');
+}
+function onboardingChoosePath(kind) {
+  app.obPath = kind;
+  if (kind === 'manual') {
+    setOnboardingStep('2m');
+    sendIpc('pick_mods_dir');
+  } else {
+    setOnboardingStep('2a');
+  }
+}
+function setOnboardingStep(step) {
+  const s1 = document.getElementById('obStep1');
+  const s2a = document.getElementById('obStep2Auto');
+  const s2m = document.getElementById('obStep2Manual');
+  const s3 = document.getElementById('obStep3');
+  if (s1) s1.style.display = step === 1 ? 'block' : 'none';
+  if (s2a) s2a.style.display = step === '2a' ? 'block' : 'none';
+  if (s2m) s2m.style.display = step === '2m' ? 'block' : 'none';
+  if (s3) s3.style.display = step === 3 ? 'block' : 'none';
+
+  const d1 = document.getElementById('obDot1');
+  const d2 = document.getElementById('obDot2');
+  const d3 = document.getElementById('obDot3');
+  const l1 = document.getElementById('obLine1');
+  const l2 = document.getElementById('obLine2');
+  const n = step === 1 ? 1 : (step === 3 ? 3 : 2);
+  if (d1) d1.className = 'ob-step-dot ' + (n === 1 ? 'active' : 'done');
+  if (l1) l1.className = 'ob-step-line ' + (n >= 2 ? 'done' : '');
+  if (d2) d2.className = 'ob-step-dot ' + (n === 2 ? 'active' : (n > 2 ? 'done' : ''));
+  if (l2) l2.className = 'ob-step-line ' + (n >= 3 ? 'done' : '');
+  if (d3) d3.className = 'ob-step-dot ' + (n === 3 ? 'active' : '');
+  refreshOnboardingView();
+}
+function refreshOnboardingView() {
+  const emus = (app.status && app.status.emulators) || [];
+  const tEl = document.getElementById('obDetectedTitle');
+  const iEl = document.getElementById('obDetectedInfo');
+  if (tEl && iEl) {
+    if (emus.length) {
+      const first = emus[0];
+      tEl.textContent = emus.length === 1 ? first.name : `${first.name} (+${emus.length - 1} more)`;
+      iEl.innerHTML = emus.map(e =>
+        `<div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0;">
+          <span style="min-width:0;word-break:break-all;"><b>${escapeHtml(e.name)}</b><br><span class="stat-sub">${escapeHtml(e.mods_dir)}</span></span>
+          <span style="white-space:nowrap;font-size:12px;">${e.asi_installed ? '<span class="dot ok"></span>Installed' : '<span class="dot warn"></span>Ready'}</span>
+        </div>`
+      ).join('');
+    } else {
+      tEl.textContent = 'No Runtime Auto-Detected';
+      iEl.textContent = 'No supported emulator or port was found automatically. Click "Choose folder manually" to pick your mods folder.';
+    }
+  }
+  const mPath = document.getElementById('obManualPath');
+  const mStatus = document.getElementById('obManualStatus');
+  if (mPath) mPath.textContent = (app.state && app.state.mods_dir) || 'Not selected yet';
+  if (mStatus) {
+    mStatus.textContent = (app.status && app.status.installed)
+      ? 'freedom.asi is installed in this folder.'
+      : 'freedom.asi is not installed here yet.';
+  }
+  const curMode = (app.config && app.config.player) || 'melo';
+  ['melo','spotify','applemusic','freedom'].forEach(m => {
+    document.getElementById('obSrc-' + m)?.classList.toggle('selected', curMode === m);
+  });
+  const localBox = document.getElementById('obLocalActions');
+  if (localBox) localBox.style.display = curMode === 'freedom' ? 'flex' : 'none';
+}
+function obPickSource(mode, exe) {
+  selectMode(mode, exe);
+  app.config = { ...(app.config || {}), player: mode, player_exe: exe };
+  refreshOnboardingView();
+}
+function finishOnboarding() {
+  sendIpc('complete_onboarding');
+  app.state = { ...(app.state || {}), onboarding_done: true };
+  closeOnboarding();
+  document.querySelector('.nav-btn[data-tab="home"]')?.click();
+}
 </script>
 </body>
 </html>

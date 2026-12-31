@@ -70,6 +70,8 @@ enum IpcCmd {
     InstallLocalAsi,
     InstallAsiUpdate { include_prerelease: bool },
     SwitchToHeadlessPlayer,
+    CompleteOnboarding,
+    ResetOnboarding,
     CheckUpdates { include_prerelease: bool },
     InstallUpdate { include_prerelease: bool },
     RestartLauncher,
@@ -155,8 +157,11 @@ fn install_local_asi(mods_dir: &str) -> Result<String, String> {
         .iter()
         .map(|e| (e.name.clone(), std::path::PathBuf::from(&e.mods_dir)))
         .collect();
-    if targets.is_empty() && !mods_dir.trim().is_empty() {
-        targets.push(("Custom".into(), std::path::PathBuf::from(mods_dir)));
+    if !mods_dir.trim().is_empty() {
+        let custom = std::path::PathBuf::from(mods_dir);
+        if !targets.iter().any(|(_, p)| same_path(p, &custom)) {
+            targets.push(("Selected folder".into(), custom));
+        }
     }
     if targets.is_empty() {
         return Err("No supported emulator detected. Choose a mods folder in Setup & Logs.".into());
@@ -172,6 +177,10 @@ fn install_local_asi(mods_dir: &str) -> Result<String, String> {
                 errors.push(format!("{name}: {e}"));
                 continue;
             }
+        }
+        // Ensure a default freedom.toml exists alongside freedom.asi on fresh setups.
+        if !dir.join("freedom.toml").is_file() {
+            let _ = config::save_toml(&dir.to_string_lossy(), &FreedomToml::default());
         }
         let dst = dir.join("freedom.asi");
         if same_path(&src, &dst) {
@@ -687,6 +696,20 @@ fn main() {
                         }
                         player.send(PlayerCmd::Stop);
                         *control_flow = ControlFlow::Exit;
+                    }
+                    IpcCmd::CompleteOnboarding => {
+                        if let Ok(mut g) = ctx.lock() {
+                            g.state.onboarding_done = true;
+                            let _ = config::save_state(&g.state);
+                            emit_js(&webview, "state", json!(g.state));
+                        }
+                    }
+                    IpcCmd::ResetOnboarding => {
+                        if let Ok(mut g) = ctx.lock() {
+                            g.state.onboarding_done = false;
+                            let _ = config::save_state(&g.state);
+                            emit_js(&webview, "state", json!(g.state));
+                        }
                     }
                     IpcCmd::RestartLauncher => {
                         if let Ok(exe) = std::env::current_exe() {

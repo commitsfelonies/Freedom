@@ -58,6 +58,8 @@ pub struct LauncherState {
     pub shuffle: bool,
     /// 0 = off, 1 = repeat all, 2 = repeat one
     pub repeat: u8,
+    #[serde(default)]
+    pub onboarding_done: bool,
 }
 
 impl Default for LauncherState {
@@ -70,6 +72,7 @@ impl Default for LauncherState {
             volume: 0.85,
             shuffle: false,
             repeat: 1,
+            onboarding_done: false,
         }
     }
 }
