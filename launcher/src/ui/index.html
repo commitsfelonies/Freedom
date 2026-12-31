@@ -1178,24 +1178,7 @@ window.__freedomEvent = (type, payload) => {
   }
 };
 
-// Retry init until WebView2 IPC finishes wiring up so Plugin Status never stays stuck.
-let initTries = 0;
-function requestInit() {
-  if (app.initialized || initTries >= 30) return;
-  initTries++;
-  sendIpc('init');
-  setTimeout(requestInit, 150);
-}
-window.addEventListener('DOMContentLoaded', requestInit);
-window.addEventListener('load', requestInit);
-requestInit();
-</script>
-<script>
-const baseApply=applyConfigToUi;
-applyConfigToUi=c=>{baseApply(c);if(!c)return;const b=document.getElementById('btnBig');
-b.hidden=!['freedom','melo'].includes(c.player);b.textContent=c.player==='freedom'?'Play / pause':'Open Melo';};
-
-// 3-Step First-Run Onboarding Wizard
+// 3-Step First-Run Onboarding Wizard (defined before requestInit so early events never race)
 function openOnboarding(reset) {
   if (reset) sendIpc('reset_onboarding');
   app.obPath = app.obPath || 'auto';
@@ -1285,6 +1268,23 @@ function finishOnboarding() {
   closeOnboarding();
   document.querySelector('.nav-btn[data-tab="home"]')?.click();
 }
+
+// Retry init until WebView2 IPC finishes wiring up so Plugin Status never stays stuck.
+let initTries = 0;
+function requestInit() {
+  if (app.initialized || initTries >= 30) return;
+  initTries++;
+  sendIpc('init');
+  setTimeout(requestInit, 150);
+}
+window.addEventListener('DOMContentLoaded', requestInit);
+window.addEventListener('load', requestInit);
+requestInit();
+</script>
+<script>
+const baseApply=applyConfigToUi;
+applyConfigToUi=c=>{baseApply(c);if(!c)return;const b=document.getElementById('btnBig');
+b.hidden=!['freedom','melo'].includes(c.player);b.textContent=c.player==='freedom'?'Play / pause':'Open Melo';};
 </script>
 </body>
 </html>
